@@ -7,8 +7,8 @@ namespace Mahjong.Core.Domain;
 /// （表ドラ・裏ドラ・赤ドラ込み）・<see cref="WinningFu"/>・<see cref="WinningPoints"/>（積み棒込み）で
 /// 翻数・符・点数も計算し、<see cref="Scores"/>で座席ごとの持ち点も実際に増減させる（役満を除く）。
 /// 供託（リーチ棒）は<see cref="RiichiStickPot"/>で管理し和了者がまとめて獲得する。荒牌流局時の聴牌払いは
-/// <see cref="SettleExhaustiveDraw"/>で行う。局の推移（連荘・場風の遷移、次局への持ち点/供託/積み棒の
-/// 引き継ぎ）は対象外（今後のマイルストーンで対応）。
+/// <see cref="SettleExhaustiveDraw"/>で行う。このクラス自体は単一局のみを扱い、局をまたいだ連荘・
+/// 場風の遷移・終局判定は<see cref="MahjongMatch"/>が担う。
 /// </summary>
 public sealed class MahjongEngine
 {
@@ -30,7 +30,7 @@ public sealed class MahjongEngine
 		IReadOnlyList<Seat>? winners = null, Seat roundWind = Seat.East, bool isRinshanDraw = false,
 		bool isChankanTile = false, Dictionary<Seat, int>? scores = null, bool hasAnyCallOccurred = false,
 		IEnumerable<Seat>? doubleRiichiSeats = null, IEnumerable<Seat>? ippatsuEligibleSeats = null,
-		int honbaCount = 0, int riichiStickPot = 0)
+		int honbaCount = 0, int riichiStickPot = 0, Seat dealerSeat = Seat.East)
 	{
 		_wall = wall;
 		_hands = hands;
@@ -46,6 +46,7 @@ public sealed class MahjongEngine
 		_ippatsuEligibleSeats = ippatsuEligibleSeats is null ? [] : [.. ippatsuEligibleSeats];
 		HonbaCount = honbaCount;
 		_riichiStickPot = riichiStickPot;
+		DealerSeat = dealerSeat;
 	}
 
 	/// <summary>この局の本場数（積み棒の本数）。連荘判定による増減は局の推移マイルストーンで対応する。</summary>
@@ -73,10 +74,10 @@ public sealed class MahjongEngine
 	public Seat RoundWind { get; }
 
 	/// <summary>
-	/// この局の親（ディーラー）。局の推移（連荘・親の交代）は対象外のため、常に東家（Seat.East）を
-	/// 親として扱う簡略化（<see cref="RoundWind"/>が常に東で開始されるのと同じ考え方）。
+	/// この局の親（ディーラー）。<see cref="RoundWind"/>と同様、局開始時に決まる読み取り専用の値であり、
+	/// 局をまたいだ連荘・親の交代自体は<see cref="MahjongMatch"/>が管理する。
 	/// </summary>
-	public Seat DealerSeat => Seat.East;
+	public Seat DealerSeat { get; }
 
 	/// <summary>
 	/// 和了した座席。まだ誰も和了していない場合は空。通常和了・ダブロン（頭跳ねなし）では1〜2人分の座席を含む
@@ -136,11 +137,20 @@ public sealed class MahjongEngine
 	/// </summary>
 	public IReadOnlyList<Seat> TenpaiSeats { get; private set; } = [];
 
+	/// <summary><see cref="SettleExhaustiveDraw"/>で荒牌流局の点数が既に確定しているかどうか。</summary>
+	public bool IsExhaustiveDrawSettled { get; private set; }
+
 	/// <summary>座席ごとの手牌。</summary>
 	public IReadOnlyDictionary<Seat, Hand> Hands => _hands;
 
-	/// <summary>牌山をシャッフルし、東家から順に配牌して東家の手番から対局を開始する。</summary>
-	public static MahjongEngine Start(Random random)
+	/// <summary>
+	/// 牌山をシャッフルし、各座席に配牌して<paramref name="dealerSeat"/>（既定は東家）の手番から対局を開始する。
+	/// <paramref name="roundWind"/>・<paramref name="honbaCount"/>・<paramref name="riichiStickPot"/>・
+	/// <paramref name="scores"/>は<see cref="MahjongMatch"/>が次局を組み立てる際に、前局から引き継ぐ値を渡すために使う。
+	/// </summary>
+	public static MahjongEngine Start(
+		Random random, Seat dealerSeat = Seat.East, Seat roundWind = Seat.East, int honbaCount = 0,
+		int riichiStickPot = 0, Dictionary<Seat, int>? scores = null)
 	{
 		var wall = Wall.CreateShuffled(random);
 		var dealt = wall.DealInitialHands();
@@ -151,7 +161,9 @@ public sealed class MahjongEngine
 			hands[seat] = new Hand(tiles);
 		}
 
-		return new MahjongEngine(wall, hands, Seat.East, lastDiscard: null);
+		return new MahjongEngine(
+			wall, hands, dealerSeat, lastDiscard: null, roundWind: roundWind, honbaCount: honbaCount,
+			riichiStickPot: riichiStickPot, scores: scores, dealerSeat: dealerSeat);
 	}
 
 	/// <summary>現在の手番のプレイヤーが牌山から1枚ツモる。</summary>
@@ -567,12 +579,19 @@ public sealed class MahjongEngine
 	/// 荒牌流局（<see cref="IsExhaustiveDraw"/>）の聴牌/ノーテンを判定し、点数を授受する。
 	/// 供託（<see cref="RiichiStickPot"/>）は誰も和了していないためそのまま残る。
 	/// </summary>
-	/// <exception cref="InvalidOperationException"><see cref="IsExhaustiveDraw"/>が<c>false</c>の場合。</exception>
+	/// <exception cref="InvalidOperationException">
+	/// <see cref="IsExhaustiveDraw"/>が<c>false</c>の場合、または既に<see cref="IsExhaustiveDrawSettled"/>が<c>true</c>の場合。
+	/// </exception>
 	public void SettleExhaustiveDraw()
 	{
 		if (!IsExhaustiveDraw)
 		{
 			throw new InvalidOperationException("荒牌流局の状態ではありません。");
+		}
+
+		if (IsExhaustiveDrawSettled)
+		{
+			throw new InvalidOperationException("荒牌流局の点数は既に確定しています。");
 		}
 
 		var tenpaiSeats = _hands.Where(pair => pair.Value.CalculateShanten() == 0).Select(pair => pair.Key).ToList();
@@ -583,6 +602,7 @@ public sealed class MahjongEngine
 		}
 
 		TenpaiSeats = tenpaiSeats;
+		IsExhaustiveDrawSettled = true;
 	}
 
 	/// <summary>この卓状態の独立した複製を返す（複製後は互いの操作が影響し合わない）。</summary>
@@ -597,7 +617,7 @@ public sealed class MahjongEngine
 		return new MahjongEngine(
 			_wall.Clone(), clonedHands, CurrentTurn, LastDiscard, Winners, RoundWind, _isRinshanDraw, _isChankanTile,
 			new Dictionary<Seat, int>(_scores), _hasAnyCallOccurred, _doubleRiichiSeats, _ippatsuEligibleSeats,
-			HonbaCount, _riichiStickPot)
+			HonbaCount, _riichiStickPot, DealerSeat)
 		{
 			WinningYaku = WinningYaku,
 			WinningHan = WinningHan,
@@ -605,6 +625,7 @@ public sealed class MahjongEngine
 			WinningPoints = WinningPoints,
 			IsTripleRonDraw = IsTripleRonDraw,
 			TenpaiSeats = TenpaiSeats,
+			IsExhaustiveDrawSettled = IsExhaustiveDrawSettled,
 		};
 	}
 

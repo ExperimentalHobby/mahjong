@@ -4,6 +4,34 @@ namespace Mahjong.Tests.Domain;
 
 public class MahjongEngineTests
 {
+	/// <summary>
+	/// パス条件: Start() に dealerSeat・roundWind・honbaCount・riichiStickPot・scores を指定すると、
+	/// それぞれが新しい局に反映されること（局の推移で次局を組み立てるために使う）。
+	/// </summary>
+	[Fact]
+	public void Start_WithNextHandParameters_ReflectsSpecifiedValues()
+	{
+		var scores = new Dictionary<Seat, int>
+		{
+			[Seat.East] = 28000,
+			[Seat.South] = 26000,
+			[Seat.West] = 23000,
+			[Seat.North] = 23000,
+		};
+
+		var engine = MahjongEngine.Start(
+			new Random(1), dealerSeat: Seat.South, roundWind: Seat.South, honbaCount: 2, riichiStickPot: 1000,
+			scores: scores);
+
+		Assert.Equal(Seat.South, engine.DealerSeat);
+		Assert.Equal(Seat.South, engine.CurrentTurn);
+		Assert.Equal(Seat.South, engine.RoundWind);
+		Assert.Equal(2, engine.HonbaCount);
+		Assert.Equal(1000, engine.RiichiStickPot);
+		Assert.Equal(28000, engine.Scores[Seat.East]);
+		Assert.Equal(26000, engine.Scores[Seat.South]);
+	}
+
 	/// <summary>パス条件: Start() 直後は CurrentTurn が East で、4人全員の Hands がそれぞれ13枚配られていること。</summary>
 	[Fact]
 	public void Start_DealsThirteenTilesToEachSeatAndStartsWithEast()
@@ -29,13 +57,30 @@ public class MahjongEngineTests
 		}
 	}
 
-	/// <summary>パス条件: DealerSeat は常に Seat.East を返すこと。</summary>
+	/// <summary>パス条件: Start() で dealerSeat を指定しない場合、DealerSeat は Seat.East になること。</summary>
 	[Fact]
-	public void DealerSeat_ReturnsEast()
+	public void DealerSeat_DefaultsToEast()
 	{
 		var engine = MahjongEngine.Start(new Random(1));
 
 		Assert.Equal(Seat.East, engine.DealerSeat);
+	}
+
+	/// <summary>パス条件: 内部コンストラクタで dealerSeat を指定すると、DealerSeat がその値になること。</summary>
+	[Fact]
+	public void DealerSeat_WhenSpecified_ReturnsSpecifiedSeat()
+	{
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(
+			Wall.CreateShuffled(new Random(1)), hands, Seat.South, lastDiscard: null, dealerSeat: Seat.South);
+
+		Assert.Equal(Seat.South, engine.DealerSeat);
 	}
 
 	/// <summary>パス条件: DrawForCurrentPlayer() で現在の手番のHandに1枚加わり、LiveWallCountが1減ること。</summary>
@@ -252,6 +297,25 @@ public class MahjongEngineTests
 
 		Assert.Equal(28000, clone.Scores[Seat.East]);
 		Assert.Equal(24000, clone.Scores[Seat.South]);
+	}
+
+	/// <summary>パス条件: Clone() 後も DealerSeat が保持されること。</summary>
+	[Fact]
+	public void Clone_PreservesDealerSeat()
+	{
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(
+			Wall.CreateShuffled(new Random(1)), hands, Seat.South, lastDiscard: null, dealerSeat: Seat.South);
+
+		var clone = engine.Clone();
+
+		Assert.Equal(Seat.South, clone.DealerSeat);
 	}
 
 	/// <summary>パス条件: ダブロン成立後に Clone() すると、複製したエンジンにも Winners・WinningYaku が保持されること。</summary>
@@ -3380,6 +3444,45 @@ public class MahjongEngineTests
 		engine.SettleExhaustiveDraw();
 
 		Assert.Equal(1000, engine.RiichiStickPot);
+	}
+
+	/// <summary>パス条件: SettleExhaustiveDraw() を呼ぶ前は IsExhaustiveDrawSettled が false、呼んだ後は true になること。</summary>
+	[Fact]
+	public void IsExhaustiveDrawSettled_BeforeAndAfterSettle_ReflectsState()
+	{
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateNotenFillerTiles()),
+			[Seat.South] = new Hand(CreateNotenFillerTiles()),
+			[Seat.West] = new Hand(CreateNotenFillerTiles()),
+			[Seat.North] = new Hand(CreateNotenFillerTiles()),
+		};
+		var wall = new Wall(liveWall: [], deadWall: [new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1)]);
+		var engine = new MahjongEngine(wall, hands, Seat.East, lastDiscard: null);
+
+		Assert.False(engine.IsExhaustiveDrawSettled);
+
+		engine.SettleExhaustiveDraw();
+
+		Assert.True(engine.IsExhaustiveDrawSettled);
+	}
+
+	/// <summary>パス条件: SettleExhaustiveDraw() を2回呼ぶと InvalidOperationException になること。</summary>
+	[Fact]
+	public void SettleExhaustiveDraw_CalledTwice_Throws()
+	{
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateNotenFillerTiles()),
+			[Seat.South] = new Hand(CreateNotenFillerTiles()),
+			[Seat.West] = new Hand(CreateNotenFillerTiles()),
+			[Seat.North] = new Hand(CreateNotenFillerTiles()),
+		};
+		var wall = new Wall(liveWall: [], deadWall: [new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1)]);
+		var engine = new MahjongEngine(wall, hands, Seat.East, lastDiscard: null);
+		engine.SettleExhaustiveDraw();
+
+		Assert.Throws<InvalidOperationException>(() => engine.SettleExhaustiveDraw());
 	}
 
 	private static List<Tile> CreateNotenFillerTiles() =>
