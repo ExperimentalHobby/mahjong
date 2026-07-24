@@ -217,4 +217,34 @@ public class HanCalculatorTests
 	{
 		Assert.True(HanCalculator.IsYakuman([yaku]));
 	}
+
+	/// <summary>パス条件: 混老頭(Yaku.Honroutou)単独で2が返ること。</summary>
+	[Fact]
+	public void CalculateHan_Honroutou_ReturnsTwo()
+	{
+		var han = HanCalculator.CalculateHan([Yaku.Honroutou], isMenzen: true);
+
+		Assert.Equal(2, han);
+	}
+
+	/// <summary>パス条件: 役満を含まないリストを渡すと CountYakuman が0を返すこと。</summary>
+	[Fact]
+	public void CountYakuman_NoYakuman_ReturnsZero()
+	{
+		Assert.Equal(0, HanCalculator.CountYakuman([Yaku.Tanyao, Yaku.Honroutou]));
+	}
+
+	/// <summary>パス条件: 役満を1つ含むリストを渡すと CountYakuman が1を返すこと。</summary>
+	[Fact]
+	public void CountYakuman_OneYakuman_ReturnsOne()
+	{
+		Assert.Equal(1, HanCalculator.CountYakuman([Yaku.Suuankou]));
+	}
+
+	/// <summary>パス条件: 役満を2つ含むリストを渡すと CountYakuman が2を返すこと（複合役満）。</summary>
+	[Fact]
+	public void CountYakuman_TwoYakuman_ReturnsTwo()
+	{
+		Assert.Equal(2, HanCalculator.CountYakuman([Yaku.Suuankou, Yaku.Daisangen]));
+	}
 }

@@ -1187,9 +1187,9 @@ public class MahjongEngineTests
 		Assert.Equal(25000, engine.Scores[Seat.North]);
 	}
 
-	/// <summary>パス条件: 役満（国士無双）でロン和了した場合、WinningPoints にその座席のエントリが無いこと。</summary>
+	/// <summary>パス条件: 役満（国士無双）でロン和了した場合、子の役満点(8000*4=32000)が WinningPoints に設定されること。</summary>
 	[Fact]
-	public void CallRon_Kokushi_WinningPointsHasNoEntry()
+	public void CallRon_Kokushi_SetsWinningPoints()
 	{
 		var discardedTile = new Tile(TileSuit.Honor, 7);
 		var hands = new Dictionary<Seat, Hand>
@@ -1213,7 +1213,7 @@ public class MahjongEngineTests
 		engine.CallRon(Seat.South);
 
 		Assert.Equal([Yaku.Kokushi], engine.WinningYaku[Seat.South]);
-		Assert.False(engine.WinningPoints.ContainsKey(Seat.South));
+		Assert.Equal(32000, engine.WinningPoints[Seat.South]);
 	}
 
 	/// <summary>パス条件: ダブロン成立時、和了者ごとに異なる翻数が正しく WinningHan に設定されること。</summary>
@@ -1759,9 +1759,9 @@ public class MahjongEngineTests
 		Assert.Equal(24500, engine.Scores[Seat.North]);
 	}
 
-	/// <summary>パス条件: 役満（国士無双）でツモ和了した場合、WinningPoints にその座席のエントリが無いこと。</summary>
+	/// <summary>パス条件: 役満（国士無双）でツモ和了した場合、親の役満点(8000*2*3=48000)が WinningPoints に設定されること。</summary>
 	[Fact]
-	public void CallTsumo_Kokushi_WinningPointsHasNoEntry()
+	public void CallTsumo_Kokushi_SetsWinningPoints()
 	{
 		List<Tile> startingTiles =
 		[
@@ -1788,12 +1788,14 @@ public class MahjongEngineTests
 		engine.CallTsumo();
 
 		Assert.Equal([Yaku.Kokushi], engine.WinningYaku[Seat.East]);
-		Assert.False(engine.WinningPoints.ContainsKey(Seat.East));
+		Assert.Equal(48000, engine.WinningPoints[Seat.East]);
 	}
 
-	/// <summary>パス条件: 役満（国士無双）でツモ和了した場合、Scores が変動しないこと。</summary>
+	/// <summary>
+	/// パス条件: 役満（国士無双）でツモ和了した場合、親が48000点獲得し子3人がそれぞれ16000点失うこと。
+	/// </summary>
 	[Fact]
-	public void CallTsumo_Kokushi_DoesNotUpdateScores()
+	public void CallTsumo_Kokushi_UpdatesScores()
 	{
 		List<Tile> startingTiles =
 		[
@@ -1805,6 +1807,8 @@ public class MahjongEngineTests
 			new Tile(TileSuit.Honor, 7),
 		];
 		var eastHand = new Hand(startingTiles);
+		eastHand.Draw(new Tile(TileSuit.Man, 5));
+		eastHand.Discard(new Tile(TileSuit.Man, 5));
 		eastHand.Draw(new Tile(TileSuit.Honor, 7));
 		var hands = new Dictionary<Seat, Hand>
 		{
@@ -1817,10 +1821,43 @@ public class MahjongEngineTests
 
 		engine.CallTsumo();
 
-		foreach (var seat in new[] { Seat.East, Seat.South, Seat.West, Seat.North })
+		Assert.Equal(73000, engine.Scores[Seat.East]);
+		Assert.Equal(9000, engine.Scores[Seat.South]);
+		Assert.Equal(9000, engine.Scores[Seat.West]);
+		Assert.Equal(9000, engine.Scores[Seat.North]);
+	}
+
+	/// <summary>
+	/// パス条件: 四暗刻と大三元が同時に成立する複合役満のツモ和了で、子の WinningPoints が
+	/// 単一役満(32000点)の2倍(64000点)になること。
+	/// </summary>
+	[Fact]
+	public void CallTsumo_SuuankouAndDaisangen_SetsDoubleYakumanWinningPoints()
+	{
+		List<Tile> startingTiles =
+		[
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1),
+			new Tile(TileSuit.Honor, 5), new Tile(TileSuit.Honor, 5), new Tile(TileSuit.Honor, 5),
+			new Tile(TileSuit.Honor, 6), new Tile(TileSuit.Honor, 6), new Tile(TileSuit.Honor, 6),
+			new Tile(TileSuit.Honor, 7), new Tile(TileSuit.Honor, 7),
+			new Tile(TileSuit.Pin, 9), new Tile(TileSuit.Pin, 9),
+		];
+		var southHand = new Hand(startingTiles);
+		southHand.Draw(new Tile(TileSuit.Man, 5));
+		southHand.Discard(new Tile(TileSuit.Man, 5));
+		southHand.Draw(new Tile(TileSuit.Honor, 7));
+		var hands = new Dictionary<Seat, Hand>
 		{
-			Assert.Equal(25000, engine.Scores[seat]);
-		}
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = southHand,
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(Wall.CreateShuffled(new Random(1)), hands, Seat.South, lastDiscard: null);
+
+		engine.CallTsumo();
+
+		Assert.Equal(64000, engine.WinningPoints[Seat.South]);
 	}
 
 	/// <summary>

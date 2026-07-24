@@ -188,4 +188,59 @@ public class ScoreCalculatorTests
 	{
 		Assert.Throws<ArgumentOutOfRangeException>(() => ScoreCalculator.CalculateExhaustiveDrawPayments(tenpaiCount));
 	}
+
+	/// <summary>パス条件: 役満1つ・子のロン和了で 8000*4=32000 点になること。</summary>
+	[Fact]
+	public void CalculateYakumanRonPoints_OneYakumanNonDealer_Returns32000()
+	{
+		var points = ScoreCalculator.CalculateYakumanRonPoints(yakumanCount: 1, isDealer: false);
+
+		Assert.Equal(32000, points);
+	}
+
+	/// <summary>パス条件: 役満1つ・親のロン和了で 8000*6=48000 点になること。</summary>
+	[Fact]
+	public void CalculateYakumanRonPoints_OneYakumanDealer_Returns48000()
+	{
+		var points = ScoreCalculator.CalculateYakumanRonPoints(yakumanCount: 1, isDealer: true);
+
+		Assert.Equal(48000, points);
+	}
+
+	/// <summary>パス条件: 複合役満2つ・子のロン和了で 16000*4=64000 点になること。</summary>
+	[Fact]
+	public void CalculateYakumanRonPoints_TwoYakumanNonDealer_Returns64000()
+	{
+		var points = ScoreCalculator.CalculateYakumanRonPoints(yakumanCount: 2, isDealer: false);
+
+		Assert.Equal(64000, points);
+	}
+
+	/// <summary>パス条件: 役満1つ・子のツモ和了で、親からは16000点、子からは8000点になること。</summary>
+	[Fact]
+	public void CalculateYakumanNonDealerTsumoPoints_OneYakuman_ReturnsDealerAndNonDealerShares()
+	{
+		var (fromDealer, fromNonDealer) = ScoreCalculator.CalculateYakumanNonDealerTsumoPoints(yakumanCount: 1);
+
+		Assert.Equal(16000, fromDealer);
+		Assert.Equal(8000, fromNonDealer);
+	}
+
+	/// <summary>パス条件: 役満1つ・親のツモ和了で、子1人あたり16000点になること。</summary>
+	[Fact]
+	public void CalculateYakumanDealerTsumoPointsFromEach_OneYakuman_Returns16000()
+	{
+		var points = ScoreCalculator.CalculateYakumanDealerTsumoPointsFromEach(yakumanCount: 1);
+
+		Assert.Equal(16000, points);
+	}
+
+	/// <summary>パス条件: 積み棒1本ありの役満ロンで、本場分の300点が加算されて 32000+300=32300点になること。</summary>
+	[Fact]
+	public void CalculateYakumanRonPoints_OneHonba_AddsThreeHundredPoints()
+	{
+		var points = ScoreCalculator.CalculateYakumanRonPoints(yakumanCount: 1, isDealer: false, honbaCount: 1);
+
+		Assert.Equal(32300, points);
+	}
 }

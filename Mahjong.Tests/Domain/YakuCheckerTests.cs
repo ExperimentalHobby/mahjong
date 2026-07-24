@@ -1435,6 +1435,60 @@ public class YakuCheckerTests
 		Assert.DoesNotContain(Yaku.Chinroutou, yaku);
 	}
 
+	/// <summary>パス条件: 老頭牌と字牌が混在する和了形を渡すと Yaku.Honroutou が含まれること。</summary>
+	[Fact]
+	public void DetermineYaku_TerminalsAndHonorsMixed_ContainsHonroutou()
+	{
+		Tile[] tiles =
+		[
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1),
+			new Tile(TileSuit.Man, 9), new Tile(TileSuit.Man, 9), new Tile(TileSuit.Man, 9),
+			new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1),
+			new Tile(TileSuit.Sou, 9), new Tile(TileSuit.Sou, 9), new Tile(TileSuit.Sou, 9),
+			new Tile(TileSuit.Pin, 9), new Tile(TileSuit.Pin, 9),
+		];
+
+		var yaku = YakuChecker.DetermineYaku(tiles);
+
+		Assert.Contains(Yaku.Honroutou, yaku);
+	}
+
+	/// <summary>パス条件: 老頭牌のみ（字牌を含まない）の場合、Yaku.Honroutou が含まれないこと（清老頭との排他）。</summary>
+	[Fact]
+	public void DetermineYaku_AllTerminalTilesNoHonor_DoesNotContainHonroutou()
+	{
+		Tile[] tiles =
+		[
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1),
+			new Tile(TileSuit.Man, 9), new Tile(TileSuit.Man, 9), new Tile(TileSuit.Man, 9),
+			new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 1),
+			new Tile(TileSuit.Sou, 9), new Tile(TileSuit.Sou, 9), new Tile(TileSuit.Sou, 9),
+			new Tile(TileSuit.Pin, 9), new Tile(TileSuit.Pin, 9),
+		];
+
+		var yaku = YakuChecker.DetermineYaku(tiles);
+
+		Assert.DoesNotContain(Yaku.Honroutou, yaku);
+	}
+
+	/// <summary>パス条件: 字牌のみ（老頭牌を含まない）の場合、Yaku.Honroutou が含まれないこと（字一色との排他）。</summary>
+	[Fact]
+	public void DetermineYaku_AllHonorTilesNoTerminal_DoesNotContainHonroutou()
+	{
+		Tile[] tiles =
+		[
+			new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1),
+			new Tile(TileSuit.Honor, 2), new Tile(TileSuit.Honor, 2), new Tile(TileSuit.Honor, 2),
+			new Tile(TileSuit.Honor, 3), new Tile(TileSuit.Honor, 3), new Tile(TileSuit.Honor, 3),
+			new Tile(TileSuit.Honor, 4), new Tile(TileSuit.Honor, 4), new Tile(TileSuit.Honor, 4),
+			new Tile(TileSuit.Honor, 5), new Tile(TileSuit.Honor, 5),
+		];
+
+		var yaku = YakuChecker.DetermineYaku(tiles);
+
+		Assert.DoesNotContain(Yaku.Honroutou, yaku);
+	}
+
 	/// <summary>パス条件: 風牌3種が刻子・残り1種が雀頭の場合、Yaku.Shousuushi が含まれること。</summary>
 	[Fact]
 	public void DetermineYaku_ThreeWindTripletsAndWindPair_ContainsShousuushi()

@@ -46,9 +46,18 @@ public static class ScoreCalculator
 	/// ロン和了の支払額を計算する（<paramref name="isDealer"/>が<c>true</c>なら親、基本点×6。子は基本点×4。
 	/// 100点未満は切り上げ）。<paramref name="honbaCount"/>（積み棒の本数）1本につき300点を追加で加算する。
 	/// </summary>
-	public static int CalculateRonPoints(int han, int fu, bool isDealer, int honbaCount = 0)
+	public static int CalculateRonPoints(int han, int fu, bool isDealer, int honbaCount = 0) =>
+		CalculateRonPointsFromBasePoints(CalculateBasePoints(han, fu), isDealer, honbaCount);
+
+	/// <summary>
+	/// 役満のロン和了の支払額を計算する（役満<paramref name="yakumanCount"/>個につき基本点8000点×個数を基準とする。
+	/// 複合役満は個数分積み上げる）。倍率・積み棒加算は<see cref="CalculateRonPoints"/>と同じ。
+	/// </summary>
+	public static int CalculateYakumanRonPoints(int yakumanCount, bool isDealer, int honbaCount = 0) =>
+		CalculateRonPointsFromBasePoints(yakumanCount * 8000, isDealer, honbaCount);
+
+	private static int CalculateRonPointsFromBasePoints(int basePoints, bool isDealer, int honbaCount)
 	{
-		var basePoints = CalculateBasePoints(han, fu);
 		var multiplier = isDealer ? 6 : 4;
 		return RoundUpToHundred(basePoints * multiplier) + (300 * honbaCount);
 	}
@@ -58,9 +67,18 @@ public static class ScoreCalculator
 	/// （それぞれ100点未満は切り上げ）。<paramref name="honbaCount"/>（積み棒の本数）1本につき
 	/// 各家100点を追加で加算する。
 	/// </summary>
-	public static (int FromDealer, int FromNonDealer) CalculateNonDealerTsumoPoints(int han, int fu, int honbaCount = 0)
+	public static (int FromDealer, int FromNonDealer) CalculateNonDealerTsumoPoints(int han, int fu, int honbaCount = 0) =>
+		CalculateNonDealerTsumoPointsFromBasePoints(CalculateBasePoints(han, fu), honbaCount);
+
+	/// <summary>
+	/// 役満の子のツモ和了時の支払額を計算する（役満<paramref name="yakumanCount"/>個につき基本点8000点×個数を
+	/// 基準とする。複合役満は個数分積み上げる）。倍率・積み棒加算は<see cref="CalculateNonDealerTsumoPoints"/>と同じ。
+	/// </summary>
+	public static (int FromDealer, int FromNonDealer) CalculateYakumanNonDealerTsumoPoints(int yakumanCount, int honbaCount = 0) =>
+		CalculateNonDealerTsumoPointsFromBasePoints(yakumanCount * 8000, honbaCount);
+
+	private static (int FromDealer, int FromNonDealer) CalculateNonDealerTsumoPointsFromBasePoints(int basePoints, int honbaCount)
 	{
-		var basePoints = CalculateBasePoints(han, fu);
 		var honbaBonus = 100 * honbaCount;
 		return (RoundUpToHundred(basePoints * 2) + honbaBonus, RoundUpToHundred(basePoints * 1) + honbaBonus);
 	}
@@ -69,11 +87,19 @@ public static class ScoreCalculator
 	/// 親のツモ和了時、子1人あたりの支払額を計算する（基本点×2、100点未満は切り上げ）。
 	/// <paramref name="honbaCount"/>（積み棒の本数）1本につき各家100点を追加で加算する。
 	/// </summary>
-	public static int CalculateDealerTsumoPointsFromEach(int han, int fu, int honbaCount = 0)
-	{
-		var basePoints = CalculateBasePoints(han, fu);
-		return RoundUpToHundred(basePoints * 2) + (100 * honbaCount);
-	}
+	public static int CalculateDealerTsumoPointsFromEach(int han, int fu, int honbaCount = 0) =>
+		CalculateDealerTsumoPointsFromEachFromBasePoints(CalculateBasePoints(han, fu), honbaCount);
+
+	/// <summary>
+	/// 役満の親のツモ和了時、子1人あたりの支払額を計算する（役満<paramref name="yakumanCount"/>個につき
+	/// 基本点8000点×個数を基準とする。複合役満は個数分積み上げる）。
+	/// 倍率・積み棒加算は<see cref="CalculateDealerTsumoPointsFromEach"/>と同じ。
+	/// </summary>
+	public static int CalculateYakumanDealerTsumoPointsFromEach(int yakumanCount, int honbaCount = 0) =>
+		CalculateDealerTsumoPointsFromEachFromBasePoints(yakumanCount * 8000, honbaCount);
+
+	private static int CalculateDealerTsumoPointsFromEachFromBasePoints(int basePoints, int honbaCount) =>
+		RoundUpToHundred(basePoints * 2) + (100 * honbaCount);
 
 	/// <summary>
 	/// 荒牌流局時、聴牌者が<paramref name="tenpaiCount"/>人いる場合の1人あたりの授受額を計算する

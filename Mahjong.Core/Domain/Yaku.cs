@@ -96,6 +96,9 @@ public enum Yaku
 	/// <summary>清老頭。</summary>
 	Chinroutou,
 
+	/// <summary>混老頭。</summary>
+	Honroutou,
+
 	/// <summary>小四喜。</summary>
 	Shousuushi,
 

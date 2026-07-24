@@ -67,6 +67,11 @@ public static class YakuChecker
 			yaku.Add(Yaku.Chinroutou);
 		}
 
+		if (IsHonroutou(allTiles))
+		{
+			yaku.Add(Yaku.Honroutou);
+		}
+
 		if (melds.Count == 0 && IsChuurenpoutou(allTiles))
 		{
 			yaku.Add(Yaku.Chuurenpoutou);
@@ -641,6 +646,12 @@ public static class YakuChecker
 	/// <summary>老頭牌（1・9、字牌を除く）のみで構成されているかを判定する（清老頭）。</summary>
 	private static bool IsChinroutou(IReadOnlyList<Tile> tiles) =>
 		tiles.All(tile => tile.Suit != TileSuit.Honor && (tile.Rank == 1 || tile.Rank == 9));
+
+	/// <summary>老頭牌（1・9）と字牌のみで構成され、かつ両方を含むかを判定する（混老頭）。</summary>
+	private static bool IsHonroutou(IReadOnlyList<Tile> tiles) =>
+		tiles.All(tile => tile.Suit == TileSuit.Honor || tile.Rank == 1 || tile.Rank == 9) &&
+		tiles.Any(tile => tile.Suit == TileSuit.Honor) &&
+		tiles.Any(tile => tile.Suit != TileSuit.Honor);
 
 	/// <summary>
 	/// 単一スートの数牌のみで、そのスートのランク1と9が3枚以上、ランク2〜8が1枚以上あるかを判定する
