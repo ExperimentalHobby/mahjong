@@ -14,6 +14,9 @@ public static class HanCalculator
 	/// <summary>役満が含まれているかどうかを判定する。</summary>
 	public static bool IsYakuman(IReadOnlyList<Yaku> yaku) => yaku.Any(YakumanYaku.Contains);
 
+	/// <summary>役のリストに含まれる役満（複合役満を含む）の数を数える。役満点数の計算に使う。</summary>
+	public static int CountYakuman(IReadOnlyList<Yaku> yaku) => yaku.Count(YakumanYaku.Contains);
+
 	/// <summary>
 	/// 役のリストから合計翻数を計算する。同じ役がリストに複数回含まれる場合（三元牌の刻子が
 	/// 2つある等）はその回数分加算される。
@@ -59,6 +62,7 @@ public static class HanCalculator
 		Yaku.Sankantsu => 2,
 		Yaku.Ippatsu => 1,
 		Yaku.DaburuRiichi => 2,
+		Yaku.Honroutou => 2,
 		_ => throw new ArgumentOutOfRangeException(nameof(yaku), yaku, $"未対応のYakuです: {yaku}"),
 	};
 }

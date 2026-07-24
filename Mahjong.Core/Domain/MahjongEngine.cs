@@ -5,7 +5,9 @@ namespace Mahjong.Core.Domain;
 /// 手番進行を統括する。ロン/ツモ和了の成立時に<see cref="WinningYaku"/>で役牌・三暗刻・リーチ・ダブル立直・
 /// 一発・嶺上開花・海底摸月・河底撈魚・槍槓・天和・地和を含む役を確定させ、<see cref="WinningHan"/>
 /// （表ドラ・裏ドラ・赤ドラ込み）・<see cref="WinningFu"/>・<see cref="WinningPoints"/>（積み棒込み）で
-/// 翻数・符・点数も計算し、<see cref="Scores"/>で座席ごとの持ち点も実際に増減させる（役満を除く）。
+/// 翻数・符・点数も計算し、<see cref="Scores"/>で座席ごとの持ち点も実際に増減させる（役満は翻数・符を
+/// 介さず役満の数に基づいて点数を計算するため、<see cref="WinningHan"/>・<see cref="WinningFu"/>には
+/// エントリを持たない）。
 /// 供託（リーチ棒）は<see cref="RiichiStickPot"/>で管理し和了者がまとめて獲得する。荒牌流局時の聴牌払いは
 /// <see cref="SettleExhaustiveDraw"/>で行う。このクラス自体は単一局のみを扱い、局をまたいだ連荘・
 /// 場風の遷移・終局判定は<see cref="MahjongMatch"/>が担う。
@@ -109,15 +111,15 @@ public sealed class MahjongEngine
 
 	/// <summary>
 	/// 和了時の点数。座席をキーにする。ツモ和了の場合は他家からの支払いの合計（内訳は含まない）。
-	/// 役満（国士無双・字一色）の場合は点数計算の対象外のためエントリを持たない
-	/// （<see cref="Winners"/>・<see cref="WinningYaku"/>・<see cref="WinningHan"/>・<see cref="WinningFu"/>には
-	/// 引き続き含まれる）。まだ誰も和了していない場合は空。
+	/// 役満の場合も翻数・符を介さず役満の数に基づいて計算された点数のエントリを持つ
+	/// （<see cref="WinningHan"/>・<see cref="WinningFu"/>とは異なりエントリを持つ点に注意）。
+	/// まだ誰も和了していない場合は空。
 	/// </summary>
 	public IReadOnlyDictionary<Seat, int> WinningPoints { get; private set; } = new Dictionary<Seat, int>();
 
 	/// <summary>
-	/// 座席ごとの持ち点。対局開始時は全員25000点。<see cref="CallRon"/>・<see cref="CallTsumo"/>の成立時
-	/// （役満を除く）に<see cref="WinningPoints"/>と同じ支払額に基づいて実際に増減する。
+	/// 座席ごとの持ち点。対局開始時は全員25000点。<see cref="CallRon"/>・<see cref="CallTsumo"/>の成立時に
+	/// <see cref="WinningPoints"/>と同じ支払額に基づいて実際に増減する（役満を含む）。
 	/// 供託（リーチ棒）・積み棒・流局時の聴牌払いは対象外。
 	/// </summary>
 	public IReadOnlyDictionary<Seat, int> Scores => _scores;
@@ -390,6 +392,15 @@ public sealed class MahjongEngine
 				_scores[caller] += points;
 				_scores[lastDiscard.Discarder] -= points;
 			}
+			else
+			{
+				var yakumanCount = HanCalculator.CountYakuman(yaku);
+				var points = ScoreCalculator.CalculateYakumanRonPoints(
+					yakumanCount, isDealer: caller == DealerSeat, HonbaCount);
+				winningPoints[caller] = points;
+				_scores[caller] += points;
+				_scores[lastDiscard.Discarder] -= points;
+			}
 		}
 
 		WinningYaku = winningYaku;
@@ -559,6 +570,33 @@ public sealed class MahjongEngine
 			else
 			{
 				var (fromDealer, fromNonDealer) = ScoreCalculator.CalculateNonDealerTsumoPoints(han, fu, HonbaCount);
+				winningPoints[CurrentTurn] = fromDealer + (fromNonDealer * 2);
+				_scores[DealerSeat] -= fromDealer;
+				foreach (var seat in _hands.Keys.Where(seat => seat != CurrentTurn && seat != DealerSeat))
+				{
+					_scores[seat] -= fromNonDealer;
+				}
+
+				_scores[CurrentTurn] += fromDealer + (fromNonDealer * 2);
+			}
+		}
+		else
+		{
+			var yakumanCount = HanCalculator.CountYakuman(yaku);
+			if (CurrentTurn == DealerSeat)
+			{
+				var each = ScoreCalculator.CalculateYakumanDealerTsumoPointsFromEach(yakumanCount, HonbaCount);
+				winningPoints[CurrentTurn] = each * 3;
+				foreach (var seat in _hands.Keys.Where(seat => seat != CurrentTurn))
+				{
+					_scores[seat] -= each;
+				}
+
+				_scores[CurrentTurn] += each * 3;
+			}
+			else
+			{
+				var (fromDealer, fromNonDealer) = ScoreCalculator.CalculateYakumanNonDealerTsumoPoints(yakumanCount, HonbaCount);
 				winningPoints[CurrentTurn] = fromDealer + (fromNonDealer * 2);
 				_scores[DealerSeat] -= fromDealer;
 				foreach (var seat in _hands.Keys.Where(seat => seat != CurrentTurn && seat != DealerSeat))
