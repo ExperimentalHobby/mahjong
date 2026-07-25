@@ -913,6 +913,138 @@ public class MahjongEngineTests
 		Assert.Empty(engine.Winners);
 	}
 
+	/// <summary>
+	/// パス条件: 自分の待ち牌（両面待ち: 3m/6m）を過去に自分で捨てていた場合、もう一方の待ち牌が出ても
+	/// ロンすると ArgumentException になること（通常フリテン）。
+	/// </summary>
+	[Fact]
+	public void CallRon_DiscardFuriten_Throws()
+	{
+		var southHand = new Hand(CreateRyanmenTenpaiTiles());
+		southHand.Draw(new Tile(TileSuit.Man, 3));
+		southHand.Discard(new Tile(TileSuit.Man, 3));
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = southHand,
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(
+			Wall.CreateShuffled(new Random(1)), hands, Seat.South, (new Tile(TileSuit.Man, 6), Seat.East));
+
+		Assert.Throws<ArgumentException>(() => engine.CallRon(Seat.South));
+	}
+
+	/// <summary>
+	/// パス条件: 他家のポンによりロン可能な牌（3m）を見送った場合、同巡内であれば別の待ち牌（6m）が出ても
+	/// ロンすると ArgumentException になること（同巡内フリテン）。
+	/// </summary>
+	[Fact]
+	public void CallRon_TemporaryFuritenAfterMissedRon_Throws()
+	{
+		var manThree = new Tile(TileSuit.Man, 3);
+		var manSix = new Tile(TileSuit.Man, 6);
+		var southHand = new Hand(CreateRyanmenTenpaiTiles());
+		List<Tile> westTiles =
+		[
+			manThree, manThree, manSix,
+			new Tile(TileSuit.Pin, 4), new Tile(TileSuit.Pin, 5), new Tile(TileSuit.Pin, 6),
+			new Tile(TileSuit.Pin, 7), new Tile(TileSuit.Pin, 8), new Tile(TileSuit.Pin, 9),
+			new Tile(TileSuit.Sou, 4), new Tile(TileSuit.Sou, 5), new Tile(TileSuit.Sou, 6),
+			new Tile(TileSuit.Sou, 7),
+		];
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = southHand,
+			[Seat.West] = new Hand(westTiles),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(Wall.CreateShuffled(new Random(1)), hands, Seat.West, (manThree, Seat.East));
+		engine.CallPon(Seat.West, manThree, manThree);
+		engine.Discard(manSix);
+
+		Assert.Throws<ArgumentException>(() => engine.CallRon(Seat.South));
+	}
+
+	/// <summary>
+	/// パス条件: 同巡内フリテンは自分が打牌すればクリアされ、以降は待ち牌が出ればロンできること。
+	/// </summary>
+	[Fact]
+	public void CallRon_AfterOwnDiscardClearsTemporaryFuriten_Succeeds()
+	{
+		var southHand = new Hand(CreateRyanmenTenpaiTiles());
+		southHand.Draw(new Tile(TileSuit.Honor, 7));
+		List<Tile> westTiles =
+		[
+			new Tile(TileSuit.Man, 3),
+			new Tile(TileSuit.Pin, 4), new Tile(TileSuit.Pin, 5), new Tile(TileSuit.Pin, 6),
+			new Tile(TileSuit.Pin, 7), new Tile(TileSuit.Pin, 8), new Tile(TileSuit.Pin, 9),
+			new Tile(TileSuit.Sou, 4), new Tile(TileSuit.Sou, 5), new Tile(TileSuit.Sou, 6),
+			new Tile(TileSuit.Sou, 7), new Tile(TileSuit.Sou, 8), new Tile(TileSuit.Sou, 9),
+		];
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = southHand,
+			[Seat.West] = new Hand(westTiles),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(
+			Wall.CreateShuffled(new Random(1)), hands, Seat.South, lastDiscard: null,
+			temporarilyFuritenSeats: [Seat.South]);
+		engine.Discard(new Tile(TileSuit.Honor, 7));
+		engine.DrawForCurrentPlayer();
+		engine.Discard(new Tile(TileSuit.Man, 3));
+
+		engine.CallRon(Seat.South);
+
+		Assert.Contains(Seat.South, engine.Winners);
+	}
+
+	/// <summary>
+	/// パス条件: リーチ後フリテン（永続）は自分の打牌後もクリアされず、以降ずっとロン不可のままであること。
+	/// </summary>
+	[Fact]
+	public void CallRon_PermanentFuritenAfterRiichi_RemainsThrowsAfterOwnDiscard()
+	{
+		var southHand = new Hand(CreateRyanmenTenpaiTiles());
+		southHand.Draw(new Tile(TileSuit.Honor, 7));
+		List<Tile> westTiles =
+		[
+			new Tile(TileSuit.Man, 3),
+			new Tile(TileSuit.Pin, 4), new Tile(TileSuit.Pin, 5), new Tile(TileSuit.Pin, 6),
+			new Tile(TileSuit.Pin, 7), new Tile(TileSuit.Pin, 8), new Tile(TileSuit.Pin, 9),
+			new Tile(TileSuit.Sou, 4), new Tile(TileSuit.Sou, 5), new Tile(TileSuit.Sou, 6),
+			new Tile(TileSuit.Sou, 7), new Tile(TileSuit.Sou, 8), new Tile(TileSuit.Sou, 9),
+		];
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = southHand,
+			[Seat.West] = new Hand(westTiles),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(
+			Wall.CreateShuffled(new Random(1)), hands, Seat.South, lastDiscard: null,
+			temporarilyFuritenSeats: [Seat.South], permanentlyFuritenSeats: [Seat.South]);
+		engine.Discard(new Tile(TileSuit.Honor, 7));
+		engine.DrawForCurrentPlayer();
+		engine.Discard(new Tile(TileSuit.Man, 3));
+
+		Assert.Throws<ArgumentException>(() => engine.CallRon(Seat.South));
+	}
+
+	private static List<Tile> CreateRyanmenTenpaiTiles() =>
+	[
+		new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3),
+		new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 3),
+		new Tile(TileSuit.Sou, 1), new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 3),
+		new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1),
+		new Tile(TileSuit.Man, 4), new Tile(TileSuit.Man, 5),
+	];
+
 	/// <summary>パス条件: 他家の捨て牌が自分の和了牌のときロンを宣言すると、Winnerがその家になること。</summary>
 	[Fact]
 	public void CallRon_WhenHandCompletesWithDiscardedTile_SetsWinner()
