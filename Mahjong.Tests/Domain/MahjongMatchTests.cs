@@ -298,6 +298,45 @@ public class MahjongMatchTests
 		Assert.False(match.IsMatchOver);
 	}
 
+	/// <summary>
+	/// パス条件: MatchLength.Tonpuusen で開始し、東場で親が北家まで一巡し連荘しなかった場合、
+	/// 南場に遷移せず IsMatchOver が true になること。
+	/// </summary>
+	[Fact]
+	public void AdvanceToNextHand_TonpuusenLastDealerInEastWindNoRenchan_EndsMatch()
+	{
+		List<Tile> startingTiles =
+		[
+			new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3), new Tile(TileSuit.Man, 4),
+			new Tile(TileSuit.Pin, 3), new Tile(TileSuit.Pin, 4), new Tile(TileSuit.Pin, 5),
+			new Tile(TileSuit.Sou, 5), new Tile(TileSuit.Sou, 6), new Tile(TileSuit.Sou, 7),
+			new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 8),
+			new Tile(TileSuit.Pin, 2),
+		];
+		var southHand = new Hand(startingTiles);
+		southHand.Draw(new Tile(TileSuit.Honor, 7));
+		southHand.Discard(new Tile(TileSuit.Honor, 7));
+		southHand.Draw(new Tile(TileSuit.Pin, 2));
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateNotenFillerTiles()),
+			[Seat.South] = southHand,
+			[Seat.West] = new Hand(CreateNotenFillerTiles()),
+			[Seat.North] = new Hand(CreateNotenFillerTiles()),
+		};
+		var wall = new Wall(
+			liveWall: [new Tile(TileSuit.Sou, 9)],
+			deadWall: [new Tile(TileSuit.Honor, 5), new Tile(TileSuit.Honor, 1)]);
+		var engine = new MahjongEngine(
+			wall, hands, Seat.South, lastDiscard: null, dealerSeat: Seat.North, roundWind: Seat.East);
+		engine.CallTsumo();
+		var match = new MahjongMatch(new Random(1), engine, dealerCycleCount: 3, matchLength: MatchLength.Tonpuusen);
+
+		match.AdvanceToNextHand();
+
+		Assert.True(match.IsMatchOver);
+	}
+
 	/// <summary>パス条件: 南場で親が北家まで一巡し連荘しなかった場合、IsMatchOver が true になり次局が生成されないこと。</summary>
 	[Fact]
 	public void AdvanceToNextHand_LastDealerInSouthWindNoRenchan_EndsMatch()
@@ -383,6 +422,38 @@ public class MahjongMatchTests
 		var match = MahjongMatch.Start(new Random(1));
 
 		Assert.Throws<InvalidOperationException>(() => match.AdvanceToNextHand());
+	}
+
+	/// <summary>
+	/// パス条件: IsMatchOver が true の状態で CalculateFinalResults() を呼ぶと、CurrentEngine.Scores に
+	/// 基づく結果（FinalScoreCalculator.CalculateFinalResults と同じ内容）が返ること。
+	/// </summary>
+	[Fact]
+	public void CalculateFinalResults_WhenMatchOver_ReturnsResultsBasedOnCurrentEngineScores()
+	{
+		var scores = new Dictionary<Seat, int>
+		{
+			[Seat.East] = 35000,
+			[Seat.South] = 25000,
+			[Seat.West] = 20000,
+			[Seat.North] = 20000,
+		};
+		var engine = MahjongEngine.Start(new Random(1), scores: scores);
+		var match = new MahjongMatch(new Random(1), engine, isMatchOver: true);
+
+		var results = match.CalculateFinalResults();
+
+		var expected = FinalScoreCalculator.CalculateFinalResults(scores);
+		Assert.Equal(expected, results);
+	}
+
+	/// <summary>パス条件: IsMatchOver が false の状態で CalculateFinalResults() を呼ぶと InvalidOperationException になること。</summary>
+	[Fact]
+	public void CalculateFinalResults_WhenMatchNotOver_Throws()
+	{
+		var match = MahjongMatch.Start(new Random(1));
+
+		Assert.Throws<InvalidOperationException>(() => match.CalculateFinalResults());
 	}
 
 	private static List<Tile> CreateNotenFillerTiles() =>

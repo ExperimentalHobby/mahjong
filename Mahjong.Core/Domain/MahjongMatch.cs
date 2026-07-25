@@ -3,25 +3,34 @@ namespace Mahjong.Core.Domain;
 /// <summary>
 /// 半荘（東場・南場）全体を管理する。<see cref="MahjongEngine"/>が1局を管理するのに対し、
 /// <see cref="MahjongMatch"/>は局から局への遷移（連荘・親の交代・場風の遷移）と終局判定
-/// （南場最終局の親流れ、トビ）を管理する。西入・オーラス特別ルール・ウマ/オカによる
-/// 最終順位点の計算・トリプルロン以外の中途流局（四風連打等）は対象外。
+/// （南場最終局の親流れ、トビ）を管理する。<see cref="MatchLength.Tonpuusen"/>を指定すると
+/// 東風戦（東場のみ）になる。終局後の最終順位・順位点（ウマ・オカ）は<see cref="CalculateFinalResults"/>で
+/// 計算する。西入・オーラス特別ルール・トリプルロン以外の中途流局（四風連打等）は対象外。
 /// </summary>
 public sealed class MahjongMatch
 {
 	private readonly Random _random;
+	private readonly MatchLength _matchLength;
 	private int _dealerCycleCount;
 
 	/// <summary>テスト用に対局状態を直接組み立てるための内部コンストラクタ。</summary>
-	internal MahjongMatch(Random random, MahjongEngine currentEngine, int dealerCycleCount = 0, bool isMatchOver = false)
+	internal MahjongMatch(
+		Random random, MahjongEngine currentEngine, int dealerCycleCount = 0, bool isMatchOver = false,
+		MatchLength matchLength = MatchLength.Hanchan)
 	{
 		_random = random;
 		CurrentEngine = currentEngine;
 		_dealerCycleCount = dealerCycleCount;
 		IsMatchOver = isMatchOver;
+		_matchLength = matchLength;
 	}
 
-	/// <summary>東場・親=東家・本場0・供託0・全員25000点から半荘を開始する。</summary>
-	public static MahjongMatch Start(Random random) => new(random, MahjongEngine.Start(random));
+	/// <summary>
+	/// 東場・親=東家・本場0・供託0・全員25000点から半荘を開始する。<paramref name="matchLength"/>を
+	/// <see cref="MatchLength.Tonpuusen"/>にすると東風戦（東場のみ）になる。
+	/// </summary>
+	public static MahjongMatch Start(Random random, MatchLength matchLength = MatchLength.Hanchan) =>
+		new(random, MahjongEngine.Start(random), matchLength: matchLength);
 
 	/// <summary>現在進行中の局。</summary>
 	public MahjongEngine CurrentEngine { get; private set; }
@@ -73,7 +82,7 @@ public sealed class MahjongMatch
 		}
 		else if (_dealerCycleCount == 3)
 		{
-			if (engine.RoundWind == Seat.East)
+			if (engine.RoundWind == Seat.East && _matchLength == MatchLength.Hanchan)
 			{
 				nextDealerSeat = Seat.East;
 				nextRoundWind = Seat.South;
@@ -95,6 +104,22 @@ public sealed class MahjongMatch
 		CurrentEngine = MahjongEngine.Start(
 			_random, nextDealerSeat, nextRoundWind, nextHonbaCount, nextRiichiStickPot,
 			new Dictionary<Seat, int>(engine.Scores));
+	}
+
+	/// <summary>
+	/// 半荘終了後、<see cref="CurrentEngine"/>の最終持ち点から最終順位・順位点（ウマ・オカ）を計算する。
+	/// 引数は<see cref="FinalScoreCalculator.CalculateFinalResults"/>にそのまま渡す。
+	/// </summary>
+	/// <exception cref="InvalidOperationException"><see cref="IsMatchOver"/>が<c>false</c>の場合。</exception>
+	public IReadOnlyList<(Seat Seat, int Rank, int Points)> CalculateFinalResults(
+		int returnPoint = 30000, IReadOnlyList<int>? umaByRank = null)
+	{
+		if (!IsMatchOver)
+		{
+			throw new InvalidOperationException("半荘がまだ終了していません。");
+		}
+
+		return FinalScoreCalculator.CalculateFinalResults(CurrentEngine.Scores, returnPoint, umaByRank);
 	}
 
 	private static Seat NextSeat(Seat seat) => seat switch
