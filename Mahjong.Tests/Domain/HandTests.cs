@@ -1374,6 +1374,86 @@ public class HandTests
 		Assert.Contains(new Tile(TileSuit.Pin, 9), hand.Discards);
 	}
 
+	/// <summary>パス条件: リーチ後に Pon() を呼ぶと InvalidOperationException になること。</summary>
+	[Fact]
+	public void Pon_AfterRiichi_Throws()
+	{
+		var hand = CreateRiichiDeclaredHand();
+
+		Assert.Throws<InvalidOperationException>(
+			() => hand.Pon(new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1)));
+	}
+
+	/// <summary>パス条件: リーチ後に Chi() を呼ぶと InvalidOperationException になること。</summary>
+	[Fact]
+	public void Chi_AfterRiichi_Throws()
+	{
+		var hand = CreateRiichiDeclaredHand();
+
+		Assert.Throws<InvalidOperationException>(
+			() => hand.Chi(new Tile(TileSuit.Pin, 3), new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 4)));
+	}
+
+	/// <summary>パス条件: リーチ後に OpenKan() を呼ぶと InvalidOperationException になること。</summary>
+	[Fact]
+	public void OpenKan_AfterRiichi_Throws()
+	{
+		var hand = CreateRiichiDeclaredHand();
+
+		Assert.Throws<InvalidOperationException>(() => hand.OpenKan(
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1)));
+	}
+
+	/// <summary>パス条件: リーチ後、直前にツモった牌を含む暗槓は成立すること。</summary>
+	[Fact]
+	public void ClosedKan_AfterRiichi_WithDrawnTileIncluded_Succeeds()
+	{
+		var hand = CreateRiichiDeclaredHand();
+		hand.Draw(new Tile(TileSuit.Man, 1));
+
+		hand.ClosedKan(
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1));
+
+		var meld = Assert.Single(hand.Melds);
+		Assert.Equal(MeldType.ClosedKan, meld.Type);
+	}
+
+	/// <summary>パス条件: リーチ後、直前にツモった牌を含まない暗槓は ArgumentException になること。</summary>
+	[Fact]
+	public void ClosedKan_AfterRiichi_WithoutDrawnTileIncluded_Throws()
+	{
+		List<Tile> startingTiles =
+		[
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1),
+			new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 2),
+			new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 3),
+			new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1),
+		];
+		var hand = new Hand(startingTiles);
+		hand.Draw(new Tile(TileSuit.Honor, 2));
+		hand.Riichi(new Tile(TileSuit.Honor, 2));
+		hand.Draw(new Tile(TileSuit.Honor, 7));
+
+		Assert.Throws<ArgumentException>(() => hand.ClosedKan(
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1)));
+	}
+
+	private static Hand CreateRiichiDeclaredHand()
+	{
+		List<Tile> startingTiles =
+		[
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1),
+			new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 2),
+			new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 3),
+			new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1),
+			new Tile(TileSuit.Man, 9),
+		];
+		var hand = new Hand(startingTiles);
+		hand.Draw(new Tile(TileSuit.Sou, 9));
+		hand.Riichi(new Tile(TileSuit.Sou, 9));
+		return hand;
+	}
+
 	/// <summary>パス条件: リーチ宣言後に Clone() すると、複製した手牌にも IsRiichi が保持されること。</summary>
 	[Fact]
 	public void Clone_PreservesIsRiichi()

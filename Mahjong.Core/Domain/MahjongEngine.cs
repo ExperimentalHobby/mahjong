@@ -25,7 +25,9 @@ public sealed class MahjongEngine
 	private bool _hasAnyCallOccurred;
 	private readonly HashSet<Seat> _doubleRiichiSeats;
 	private readonly HashSet<Seat> _ippatsuEligibleSeats;
+	private readonly HashSet<Seat> _seatsWithCalledDiscard;
 	private int _riichiStickPot;
+	private (TileSuit Suit, int Rank)? _kuikaeForbiddenKind;
 
 	/// <summary>テスト用に卓状態を直接組み立てるための内部コンストラクタ。</summary>
 	internal MahjongEngine(
@@ -33,7 +35,8 @@ public sealed class MahjongEngine
 		IReadOnlyList<Seat>? winners = null, Seat roundWind = Seat.East, bool isRinshanDraw = false,
 		bool isChankanTile = false, Dictionary<Seat, int>? scores = null, bool hasAnyCallOccurred = false,
 		IEnumerable<Seat>? doubleRiichiSeats = null, IEnumerable<Seat>? ippatsuEligibleSeats = null,
-		int honbaCount = 0, int riichiStickPot = 0, Seat dealerSeat = Seat.East)
+		int honbaCount = 0, int riichiStickPot = 0, Seat dealerSeat = Seat.East,
+		IEnumerable<Seat>? seatsWithCalledDiscard = null)
 	{
 		_wall = wall;
 		_hands = hands;
@@ -47,6 +50,7 @@ public sealed class MahjongEngine
 		_hasAnyCallOccurred = hasAnyCallOccurred;
 		_doubleRiichiSeats = doubleRiichiSeats is null ? [] : [.. doubleRiichiSeats];
 		_ippatsuEligibleSeats = ippatsuEligibleSeats is null ? [] : [.. ippatsuEligibleSeats];
+		_seatsWithCalledDiscard = seatsWithCalledDiscard is null ? [] : [.. seatsWithCalledDiscard];
 		HonbaCount = honbaCount;
 		_riichiStickPot = riichiStickPot;
 		DealerSeat = dealerSeat;
@@ -167,6 +171,12 @@ public sealed class MahjongEngine
 	/// <summary><see cref="SettleExhaustiveDraw"/>で荒牌流局の点数が既に確定しているかどうか。</summary>
 	public bool IsExhaustiveDrawSettled { get; private set; }
 
+	/// <summary>
+	/// <see cref="SettleExhaustiveDraw"/>で流し満貫（老頭牌・字牌のみを打牌し、誰にも鳴かれなかった座席）が
+	/// 成立した座席の一覧。未成立の間、または流し満貫の座席が無かった場合は空。
+	/// </summary>
+	public IReadOnlyList<Seat> NagashiManganSeats { get; private set; } = [];
+
 	/// <summary>座席ごとの手牌。</summary>
 	public IReadOnlyDictionary<Seat, Hand> Hands => _hands;
 
@@ -206,13 +216,21 @@ public sealed class MahjongEngine
 
 	/// <summary>現在の手番のプレイヤーが指定した牌を打牌し、手番を次の座席に進める。</summary>
 	/// <exception cref="InvalidOperationException">打牌待ち（ツモ直後）でない場合。</exception>
-	/// <exception cref="ArgumentException">手牌に存在しない牌を指定した場合。</exception>
+	/// <exception cref="ArgumentException">
+	/// 手牌に存在しない牌を指定した場合、または直前のチー・ポンに使った牌と同じ牌を指定した場合（喰い替え禁止）。
+	/// </exception>
 	public void Discard(Tile tile)
 	{
+		if (_kuikaeForbiddenKind is { } forbidden && tile.Suit == forbidden.Suit && tile.Rank == forbidden.Rank)
+		{
+			throw new ArgumentException("チー・ポンに使った牌と同じ牌は打牌できません（喰い替え禁止）。", nameof(tile));
+		}
+
 		var discarder = CurrentTurn;
 		_hands[discarder].Discard(tile);
 		LastDiscard = (tile, discarder);
 		_isChankanTile = false;
+		_kuikaeForbiddenKind = null;
 		_ippatsuEligibleSeats.Remove(discarder);
 		CheckSuufonRenda(tile);
 		CurrentTurn = NextSeat(discarder);
@@ -329,6 +347,8 @@ public sealed class MahjongEngine
 		LastDiscard = null;
 		_hasAnyCallOccurred = true;
 		_ippatsuEligibleSeats.Clear();
+		_seatsWithCalledDiscard.Add(lastDiscard.Discarder);
+		_kuikaeForbiddenKind = (lastDiscard.Tile.Suit, lastDiscard.Tile.Rank);
 	}
 
 	/// <summary>
@@ -362,6 +382,8 @@ public sealed class MahjongEngine
 		LastDiscard = null;
 		_hasAnyCallOccurred = true;
 		_ippatsuEligibleSeats.Clear();
+		_seatsWithCalledDiscard.Add(lastDiscard.Discarder);
+		_kuikaeForbiddenKind = (lastDiscard.Tile.Suit, lastDiscard.Tile.Rank);
 	}
 
 	/// <summary>
@@ -520,6 +542,7 @@ public sealed class MahjongEngine
 		LastDiscard = null;
 		_hasAnyCallOccurred = true;
 		_ippatsuEligibleSeats.Clear();
+		_seatsWithCalledDiscard.Add(lastDiscard.Discarder);
 
 		var rinshanTile = _wall.DrawReplacement();
 		_hands[caller].Draw(rinshanTile);
@@ -714,8 +737,11 @@ public sealed class MahjongEngine
 	}
 
 	/// <summary>
-	/// 荒牌流局（<see cref="IsExhaustiveDraw"/>）の聴牌/ノーテンを判定し、点数を授受する。
-	/// 供託（<see cref="RiichiStickPot"/>）は誰も和了していないためそのまま残る。
+	/// 荒牌流局（<see cref="IsExhaustiveDraw"/>）の点数を授受する。流し満貫（老頭牌・字牌のみを打牌し、
+	/// 誰にも鳴かれなかった座席がいる場合）が成立していれば、通常の聴牌/ノーテン払いの代わりに
+	/// 満貫ツモ相当の点数を授受する（複数座席が同時成立した場合はそれぞれ独立して適用する）。
+	/// 流し満貫が無ければ通常通り聴牌/ノーテンを判定して点数を授受する。
+	/// 供託（<see cref="RiichiStickPot"/>）はいずれの場合も誰も和了していないためそのまま残る。
 	/// </summary>
 	/// <exception cref="InvalidOperationException">
 	/// <see cref="IsExhaustiveDraw"/>が<c>false</c>の場合、または既に<see cref="IsExhaustiveDrawSettled"/>が<c>true</c>の場合。
@@ -732,6 +758,40 @@ public sealed class MahjongEngine
 			throw new InvalidOperationException("荒牌流局の点数は既に確定しています。");
 		}
 
+		var nagashiManganSeats = _hands.Keys.Where(IsNagashiMangan).ToList();
+		if (nagashiManganSeats.Count > 0)
+		{
+			foreach (var seat in nagashiManganSeats)
+			{
+				if (seat == DealerSeat)
+				{
+					var each = ScoreCalculator.CalculateDealerTsumoPointsFromEach(5, 30, HonbaCount);
+					foreach (var other in _hands.Keys.Where(s => s != seat))
+					{
+						_scores[other] -= each;
+					}
+
+					_scores[seat] += each * 3;
+				}
+				else
+				{
+					var (fromDealer, fromNonDealer) = ScoreCalculator.CalculateNonDealerTsumoPoints(5, 30, HonbaCount);
+					_scores[DealerSeat] -= fromDealer;
+					foreach (var other in _hands.Keys.Where(s => s != seat && s != DealerSeat))
+					{
+						_scores[other] -= fromNonDealer;
+					}
+
+					_scores[seat] += fromDealer + (fromNonDealer * 2);
+				}
+			}
+
+			NagashiManganSeats = nagashiManganSeats;
+			TenpaiSeats = _hands.Where(pair => pair.Value.CalculateShanten() == 0).Select(pair => pair.Key).ToList();
+			IsExhaustiveDrawSettled = true;
+			return;
+		}
+
 		var tenpaiSeats = _hands.Where(pair => pair.Value.CalculateShanten() == 0).Select(pair => pair.Key).ToList();
 		var (perTenpaiGain, perNotenLoss) = ScoreCalculator.CalculateExhaustiveDrawPayments(tenpaiSeats.Count);
 		foreach (var seat in _hands.Keys)
@@ -742,6 +802,15 @@ public sealed class MahjongEngine
 		TenpaiSeats = tenpaiSeats;
 		IsExhaustiveDrawSettled = true;
 	}
+
+	/// <summary>
+	/// <paramref name="seat"/>の捨て牌が全て老頭牌・字牌で、かつ誰にも鳴かれていない場合に<c>true</c>を返す
+	/// （流し満貫の判定）。
+	/// </summary>
+	private bool IsNagashiMangan(Seat seat) =>
+		_hands[seat].Discards.Count > 0 &&
+		!_seatsWithCalledDiscard.Contains(seat) &&
+		_hands[seat].Discards.All(tile => tile.Suit == TileSuit.Honor || tile.Rank == 1 || tile.Rank == 9);
 
 	/// <summary>この卓状態の独立した複製を返す（複製後は互いの操作が影響し合わない）。</summary>
 	public MahjongEngine Clone()
@@ -755,15 +824,20 @@ public sealed class MahjongEngine
 		return new MahjongEngine(
 			_wall.Clone(), clonedHands, CurrentTurn, LastDiscard, Winners, RoundWind, _isRinshanDraw, _isChankanTile,
 			new Dictionary<Seat, int>(_scores), _hasAnyCallOccurred, _doubleRiichiSeats, _ippatsuEligibleSeats,
-			HonbaCount, _riichiStickPot, DealerSeat)
+			HonbaCount, _riichiStickPot, DealerSeat, _seatsWithCalledDiscard)
 		{
 			WinningYaku = WinningYaku,
 			WinningHan = WinningHan,
 			WinningFu = WinningFu,
 			WinningPoints = WinningPoints,
 			IsTripleRonDraw = IsTripleRonDraw,
+			IsSuufonRendaDraw = IsSuufonRendaDraw,
+			IsSuuchaRiichiDraw = IsSuuchaRiichiDraw,
+			IsKyuushuKyuuhaiDraw = IsKyuushuKyuuhaiDraw,
+			IsSuukaikanDraw = IsSuukaikanDraw,
 			TenpaiSeats = TenpaiSeats,
 			IsExhaustiveDrawSettled = IsExhaustiveDrawSettled,
+			NagashiManganSeats = NagashiManganSeats,
 		};
 	}
 

@@ -128,6 +128,60 @@ public class MahjongMatchTests
 		Assert.Equal(1, match.CurrentEngine.HonbaCount);
 	}
 
+	/// <summary>パス条件: 親が流し満貫を達成した場合、AdvanceToNextHand() 後も親・場風が変わらず本場が1増えること。</summary>
+	[Fact]
+	public void AdvanceToNextHand_DealerNagashiMangan_KeepsDealerAndIncrementsHonba()
+	{
+		var eastHand = new Hand(CreateNotenFillerTiles());
+		eastHand.Draw(new Tile(TileSuit.Man, 9));
+		eastHand.Discard(new Tile(TileSuit.Man, 9));
+		eastHand.Draw(new Tile(TileSuit.Honor, 1));
+		eastHand.Discard(new Tile(TileSuit.Honor, 1));
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = eastHand,
+			[Seat.South] = new Hand(CreateNotenFillerTiles()),
+			[Seat.West] = new Hand(CreateNotenFillerTiles()),
+			[Seat.North] = new Hand(CreateNotenFillerTiles()),
+		};
+		var wall = new Wall(liveWall: [], deadWall: [new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1)]);
+		var engine = new MahjongEngine(wall, hands, Seat.East, lastDiscard: null);
+		var match = new MahjongMatch(new Random(1), engine);
+
+		match.AdvanceToNextHand();
+
+		Assert.Equal(Seat.East, match.CurrentEngine.DealerSeat);
+		Assert.Equal(Seat.East, match.CurrentEngine.RoundWind);
+		Assert.Equal(1, match.CurrentEngine.HonbaCount);
+		Assert.False(match.IsMatchOver);
+	}
+
+	/// <summary>パス条件: 親以外が流し満貫を達成した場合、AdvanceToNextHand() 後は親が交代し、本場が0にリセットされること。</summary>
+	[Fact]
+	public void AdvanceToNextHand_NonDealerNagashiMangan_RotatesDealerAndResetsHonba()
+	{
+		var southHand = new Hand(CreateNotenFillerTiles());
+		southHand.Draw(new Tile(TileSuit.Man, 9));
+		southHand.Discard(new Tile(TileSuit.Man, 9));
+		southHand.Draw(new Tile(TileSuit.Honor, 1));
+		southHand.Discard(new Tile(TileSuit.Honor, 1));
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateNotenFillerTiles()),
+			[Seat.South] = southHand,
+			[Seat.West] = new Hand(CreateNotenFillerTiles()),
+			[Seat.North] = new Hand(CreateNotenFillerTiles()),
+		};
+		var wall = new Wall(liveWall: [], deadWall: [new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1)]);
+		var engine = new MahjongEngine(wall, hands, Seat.East, lastDiscard: null);
+		var match = new MahjongMatch(new Random(1), engine);
+
+		match.AdvanceToNextHand();
+
+		Assert.Equal(Seat.South, match.CurrentEngine.DealerSeat);
+		Assert.Equal(0, match.CurrentEngine.HonbaCount);
+	}
+
 	/// <summary>パス条件: 荒牌流局で親がノーテンだった場合、親が交代し、本場は0にリセットされず1増えること。</summary>
 	[Fact]
 	public void AdvanceToNextHand_ExhaustiveDrawDealerNoten_RotatesDealerAndIncrementsHonba()
