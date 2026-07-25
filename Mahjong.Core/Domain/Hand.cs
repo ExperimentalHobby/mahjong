@@ -128,7 +128,7 @@ public sealed class Hand
 	}
 
 	/// <summary>他家の捨て牌 <paramref name="claimedTile"/> と手牌2枚でポン（刻子）を成立させる。</summary>
-	/// <exception cref="InvalidOperationException">打牌待ち（ツモ直後）の場合。</exception>
+	/// <exception cref="InvalidOperationException">打牌待ち（ツモ直後）の場合、またはリーチ後の場合。</exception>
 	/// <exception cref="ArgumentException">
 	/// handTile1/handTile2 の種類（Suit/Rank）が claimedTile と一致しない場合、
 	/// または手牌に存在しない牌を指定した場合。
@@ -136,6 +136,7 @@ public sealed class Hand
 	public void Pon(Tile claimedTile, Tile handTile1, Tile handTile2)
 	{
 		EnsureNotPending("ポン");
+		EnsureNotRiichi("ポン");
 		EnsureSameKind(claimedTile, "ポンする牌", handTile1, handTile2);
 		RemoveFromConcealedAtomically(handTile1, handTile2);
 		_melds.Add(new Meld(MeldType.Pon, [handTile1, handTile2, claimedTile]));
@@ -143,7 +144,7 @@ public sealed class Hand
 	}
 
 	/// <summary>上家の捨て牌 <paramref name="claimedTile"/> と手牌2枚でチー（順子）を成立させる。</summary>
-	/// <exception cref="InvalidOperationException">打牌待ち（ツモ直後）の場合。</exception>
+	/// <exception cref="InvalidOperationException">打牌待ち（ツモ直後）の場合、またはリーチ後の場合。</exception>
 	/// <exception cref="ArgumentException">
 	/// claimedTileが字牌の場合、handTile1/handTile2のSuitが一致しない場合、
 	/// Rankが3つの連続した整数にならない場合、または手牌に存在しない牌を指定した場合。
@@ -151,6 +152,7 @@ public sealed class Hand
 	public void Chi(Tile claimedTile, Tile handTile1, Tile handTile2)
 	{
 		EnsureNotPending("チー");
+		EnsureNotRiichi("チー");
 
 		if (claimedTile.Suit == TileSuit.Honor)
 		{
@@ -183,7 +185,7 @@ public sealed class Hand
 	/// カン成立後は打牌待ちにはならない（<c>_hasPendingTile</c> は変化しない）。
 	/// 嶺上牌のツモは呼び出し側が別途 <see cref="Draw"/> を呼ぶ想定。
 	/// </summary>
-	/// <exception cref="InvalidOperationException">打牌待ち（ツモ直後）の場合。</exception>
+	/// <exception cref="InvalidOperationException">打牌待ち（ツモ直後）の場合、またはリーチ後の場合。</exception>
 	/// <exception cref="ArgumentException">
 	/// handTile1/handTile2/handTile3 の種類（Suit/Rank）が claimedTile と一致しない場合、
 	/// または手牌に存在しない牌を指定した場合。
@@ -191,6 +193,7 @@ public sealed class Hand
 	public void OpenKan(Tile claimedTile, Tile handTile1, Tile handTile2, Tile handTile3)
 	{
 		EnsureNotPending("カン");
+		EnsureNotRiichi("大明槓");
 		EnsureSameKind(claimedTile, "カンする牌", handTile1, handTile2, handTile3);
 		RemoveFromConcealedAtomically(handTile1, handTile2, handTile3);
 		_melds.Add(new Meld(MeldType.OpenKan, [handTile1, handTile2, handTile3, claimedTile]));
@@ -203,13 +206,19 @@ public sealed class Hand
 	/// </summary>
 	/// <exception cref="InvalidOperationException">打牌待ち（ツモ直後）でない場合。</exception>
 	/// <exception cref="ArgumentException">
-	/// tile2/tile3/tile4 の種類（Suit/Rank）が tile1 と一致しない場合、
-	/// または手牌に存在しない牌を指定した場合。
+	/// tile2/tile3/tile4 の種類（Suit/Rank）が tile1 と一致しない場合、手牌に存在しない牌を指定した場合、
+	/// またはリーチ後に直前にツモった牌を含まない組み合わせを指定した場合（待ちの厳密な不変性検証はせず、
+	/// 直前にツモった牌を含む暗槓のみ許可する簡略化）。
 	/// </exception>
 	public void ClosedKan(Tile tile1, Tile tile2, Tile tile3, Tile tile4)
 	{
 		EnsurePending("暗槓");
 		EnsureSameKind(tile1, "暗槓する牌", tile2, tile3, tile4);
+		if (_isRiichi && !new[] { tile1, tile2, tile3, tile4 }.Contains(_concealedTiles[^1]))
+		{
+			throw new ArgumentException("リーチ後の暗槓は直前にツモった牌を含む場合のみ可能です。", nameof(tile1));
+		}
+
 		RemoveFromConcealedAtomically(tile1, tile2, tile3, tile4);
 		_melds.Add(new Meld(MeldType.ClosedKan, [tile1, tile2, tile3, tile4]));
 		_hasPendingTile = false;
@@ -356,6 +365,16 @@ public sealed class Hand
 		if (_hasPendingTile)
 		{
 			throw new InvalidOperationException($"打牌前は{meldActionName}できません。");
+		}
+	}
+
+	/// <summary>リーチ宣言後でないことを確認する（リーチ後は手牌が固定されるため、ポン・チー・大明槓はできない）。</summary>
+	/// <exception cref="InvalidOperationException">リーチ宣言後の場合。</exception>
+	private void EnsureNotRiichi(string meldActionName)
+	{
+		if (_isRiichi)
+		{
+			throw new InvalidOperationException($"リーチ後は{meldActionName}できません。");
 		}
 	}
 

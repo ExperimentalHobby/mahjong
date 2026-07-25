@@ -400,6 +400,33 @@ public class MahjongEngineTests
 		Assert.Empty(clone.Winners);
 	}
 
+	/// <summary>
+	/// パス条件: 四風連打（中途流局）成立後に Clone() すると、複製したエンジンにも IsSuufonRendaDraw が
+	/// 保持されること（IsSuuchaRiichiDraw・IsKyuushuKyuuhaiDraw・IsSuukaikanDrawも同じ並びでClone()に
+	/// 反映されていることの代表確認）。
+	/// </summary>
+	[Fact]
+	public void Clone_PreservesIsSuufonRendaDraw()
+	{
+		var eastWind = new Tile(TileSuit.Honor, 1);
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = CreateHandReadyToDiscardTile(eastWind),
+			[Seat.South] = CreateHandReadyToDiscardTile(eastWind),
+			[Seat.West] = CreateHandReadyToDiscardTile(eastWind),
+			[Seat.North] = CreateHandReadyToDiscardTile(eastWind),
+		};
+		var engine = new MahjongEngine(Wall.CreateShuffled(new Random(1)), hands, Seat.East, lastDiscard: null);
+		engine.Discard(eastWind);
+		engine.Discard(eastWind);
+		engine.Discard(eastWind);
+		engine.Discard(eastWind);
+
+		var clone = engine.Clone();
+
+		Assert.True(clone.IsSuufonRendaDraw);
+	}
+
 	/// <summary>パス条件: Riichi() 後、手番が次の座席に進み、LastDiscard に打牌した牌と打牌者が記録されること。</summary>
 	[Fact]
 	public void Riichi_MovesTurnToNextSeatAndRecordsLastDiscard()
@@ -2496,6 +2523,104 @@ public class MahjongEngineTests
 	}
 
 	/// <summary>
+	/// パス条件: ポン直後、成立に使った牌（現物）と同じ牌を打牌しようとすると ArgumentException になること
+	/// （喰い替え禁止）。
+	/// </summary>
+	[Fact]
+	public void Discard_SameKindAsJustPonnedTile_Throws()
+	{
+		var pinNine = new Tile(TileSuit.Pin, 9);
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = new Hand(
+			[
+				pinNine, pinNine, pinNine,
+				new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3),
+				new Tile(TileSuit.Man, 4), new Tile(TileSuit.Man, 5), new Tile(TileSuit.Man, 6),
+				new Tile(TileSuit.Man, 7), new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 9),
+				new Tile(TileSuit.Pin, 1),
+			]),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(
+			Wall.CreateShuffled(new Random(1)), hands, Seat.South, (pinNine, Seat.East));
+		engine.CallPon(Seat.South, pinNine, pinNine);
+
+		Assert.Throws<ArgumentException>(() => engine.Discard(pinNine));
+	}
+
+	/// <summary>
+	/// パス条件: チー直後、成立に使った牌（現物）と同じ牌を打牌しようとすると ArgumentException になること
+	/// （喰い替え禁止）。
+	/// </summary>
+	[Fact]
+	public void Discard_SameKindAsJustChiedTile_Throws()
+	{
+		var souOne = new Tile(TileSuit.Sou, 1);
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = new Hand(
+			[
+				souOne, new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 3),
+				new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3),
+				new Tile(TileSuit.Man, 4), new Tile(TileSuit.Man, 5), new Tile(TileSuit.Man, 6),
+				new Tile(TileSuit.Man, 7), new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 9),
+				new Tile(TileSuit.Pin, 1),
+			]),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(
+			Wall.CreateShuffled(new Random(1)), hands, Seat.South, (souOne, Seat.East));
+		engine.CallChi(Seat.South, new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 3));
+
+		Assert.Throws<ArgumentException>(() => engine.Discard(souOne));
+	}
+
+	/// <summary>
+	/// パス条件: ポン直後の1回の打牌（喰い替えでない牌）を過ぎれば、以降は成立に使った牌と同じ牌でも
+	/// 打牌できること（喰い替え制限は直後の1回のみ）。
+	/// </summary>
+	[Fact]
+	public void Discard_SameKindAsJustPonnedTile_AfterOneUnrelatedDiscard_Succeeds()
+	{
+		var pinNine = new Tile(TileSuit.Pin, 9);
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = new Hand(
+			[
+				pinNine, pinNine, pinNine,
+				new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3),
+				new Tile(TileSuit.Man, 4), new Tile(TileSuit.Man, 5), new Tile(TileSuit.Man, 6),
+				new Tile(TileSuit.Man, 7), new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 9),
+				new Tile(TileSuit.Pin, 1),
+			]),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(
+			Wall.CreateShuffled(new Random(1)), hands, Seat.South, (pinNine, Seat.East));
+		engine.CallPon(Seat.South, pinNine, pinNine);
+		engine.Discard(new Tile(TileSuit.Pin, 1));
+
+		foreach (var seat in new[] { Seat.West, Seat.North, Seat.East })
+		{
+			engine.DrawForCurrentPlayer();
+			engine.Discard(engine.Hands[seat].ConcealedTiles[^1]);
+		}
+
+		engine.DrawForCurrentPlayer();
+
+		engine.Discard(pinNine);
+
+		Assert.Contains(pinNine, engine.Hands[Seat.South].Discards);
+	}
+
+	/// <summary>
 	/// パス条件: 対応するポンが存在しない場合、CallAddedKan() が ArgumentException になること
 	/// （Hand.AddedKan() からの伝播確認）。
 	/// </summary>
@@ -3612,6 +3737,117 @@ public class MahjongEngineTests
 		engine.SettleExhaustiveDraw();
 
 		Assert.Throws<InvalidOperationException>(() => engine.SettleExhaustiveDraw());
+	}
+
+	/// <summary>
+	/// パス条件: 親が老頭牌・字牌のみを打牌し、鳴かれずに荒牌流局した場合、NagashiManganSeatsに親が含まれ、
+	/// 親のツモ満貫相当（親+12000、子各-4000）の点数が授受されること。
+	/// </summary>
+	[Fact]
+	public void SettleExhaustiveDraw_DealerNagashiMangan_AdjustsScoresAsDealerTsumoMangan()
+	{
+		var eastHand = new Hand(CreateThirteenFillerTiles());
+		eastHand.Draw(new Tile(TileSuit.Man, 9));
+		eastHand.Discard(new Tile(TileSuit.Man, 9));
+		eastHand.Draw(new Tile(TileSuit.Honor, 1));
+		eastHand.Discard(new Tile(TileSuit.Honor, 1));
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = eastHand,
+			[Seat.South] = new Hand(CreateNotenFillerTiles()),
+			[Seat.West] = new Hand(CreateNotenFillerTiles()),
+			[Seat.North] = new Hand(CreateNotenFillerTiles()),
+		};
+		var wall = new Wall(liveWall: [], deadWall: [new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1)]);
+		var engine = new MahjongEngine(wall, hands, Seat.East, lastDiscard: null);
+
+		engine.SettleExhaustiveDraw();
+
+		Assert.Equal([Seat.East], engine.NagashiManganSeats);
+		Assert.Equal(37000, engine.Scores[Seat.East]);
+		Assert.Equal(21000, engine.Scores[Seat.South]);
+		Assert.Equal(21000, engine.Scores[Seat.West]);
+		Assert.Equal(21000, engine.Scores[Seat.North]);
+	}
+
+	/// <summary>
+	/// パス条件: 親以外が老頭牌・字牌のみを打牌し、鳴かれずに荒牌流局した場合、NagashiManganSeatsにその座席が
+	/// 含まれ、子のツモ満貫相当（達成者+8000、親-4000、他の子-2000ずつ）の点数が授受されること。
+	/// </summary>
+	[Fact]
+	public void SettleExhaustiveDraw_NonDealerNagashiMangan_AdjustsScoresAsNonDealerTsumoMangan()
+	{
+		var southHand = new Hand(CreateThirteenFillerTiles());
+		southHand.Draw(new Tile(TileSuit.Man, 9));
+		southHand.Discard(new Tile(TileSuit.Man, 9));
+		southHand.Draw(new Tile(TileSuit.Honor, 1));
+		southHand.Discard(new Tile(TileSuit.Honor, 1));
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateNotenFillerTiles()),
+			[Seat.South] = southHand,
+			[Seat.West] = new Hand(CreateNotenFillerTiles()),
+			[Seat.North] = new Hand(CreateNotenFillerTiles()),
+		};
+		var wall = new Wall(liveWall: [], deadWall: [new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1)]);
+		var engine = new MahjongEngine(wall, hands, Seat.East, lastDiscard: null);
+
+		engine.SettleExhaustiveDraw();
+
+		Assert.Equal([Seat.South], engine.NagashiManganSeats);
+		Assert.Equal(33000, engine.Scores[Seat.South]);
+		Assert.Equal(21000, engine.Scores[Seat.East]);
+		Assert.Equal(23000, engine.Scores[Seat.West]);
+		Assert.Equal(23000, engine.Scores[Seat.North]);
+	}
+
+	/// <summary>パス条件: 打牌に老頭牌・字牌以外が含まれる場合、流し満貫にならないこと（通常の聴牌払いになる）。</summary>
+	[Fact]
+	public void SettleExhaustiveDraw_DiscardsContainSimpleTile_DoesNotSetNagashiMangan()
+	{
+		var eastHand = new Hand(CreateThirteenFillerTiles());
+		eastHand.Draw(new Tile(TileSuit.Man, 9));
+		eastHand.Discard(new Tile(TileSuit.Man, 9));
+		eastHand.Draw(new Tile(TileSuit.Man, 5));
+		eastHand.Discard(new Tile(TileSuit.Man, 5));
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = eastHand,
+			[Seat.South] = new Hand(CreateNotenFillerTiles()),
+			[Seat.West] = new Hand(CreateNotenFillerTiles()),
+			[Seat.North] = new Hand(CreateNotenFillerTiles()),
+		};
+		var wall = new Wall(liveWall: [], deadWall: [new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1)]);
+		var engine = new MahjongEngine(wall, hands, Seat.East, lastDiscard: null);
+
+		engine.SettleExhaustiveDraw();
+
+		Assert.Empty(engine.NagashiManganSeats);
+	}
+
+	/// <summary>パス条件: 老頭牌・字牌のみの打牌でも、いずれかが鳴かれていた場合は流し満貫にならないこと。</summary>
+	[Fact]
+	public void SettleExhaustiveDraw_DiscardWasCalled_DoesNotSetNagashiMangan()
+	{
+		var eastHand = new Hand(CreateThirteenFillerTiles());
+		eastHand.Draw(new Tile(TileSuit.Man, 9));
+		eastHand.Discard(new Tile(TileSuit.Man, 9));
+		eastHand.Draw(new Tile(TileSuit.Honor, 1));
+		eastHand.Discard(new Tile(TileSuit.Honor, 1));
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = eastHand,
+			[Seat.South] = new Hand(CreateNotenFillerTiles()),
+			[Seat.West] = new Hand(CreateNotenFillerTiles()),
+			[Seat.North] = new Hand(CreateNotenFillerTiles()),
+		};
+		var wall = new Wall(liveWall: [], deadWall: [new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1)]);
+		var engine = new MahjongEngine(
+			wall, hands, Seat.East, lastDiscard: null, seatsWithCalledDiscard: [Seat.East]);
+
+		engine.SettleExhaustiveDraw();
+
+		Assert.Empty(engine.NagashiManganSeats);
 	}
 
 	/// <summary>パス条件: 鳴きなしで全員の第一打が同じ風牌の場合、IsSuufonRendaDraw が true になること。</summary>
