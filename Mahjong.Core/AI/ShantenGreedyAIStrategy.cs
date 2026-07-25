@@ -65,35 +65,6 @@ public sealed class ShantenGreedyAIStrategy : IAIStrategy
 	/// <paramref name="candidates"/>の中から、<paramref name="hand"/>で仮に打牌した場合のシャンテン数が
 	/// 最小になる牌を選ぶ。同点の場合は幺九牌（老頭牌・字牌）を優先する。
 	/// </summary>
-	private static Tile ChooseBestTile(Hand hand, IEnumerable<Tile> candidates)
-	{
-		var bestShanten = int.MaxValue;
-		var bestCandidates = new List<Tile>();
-		foreach (var candidate in candidates)
-		{
-			var clone = hand.Clone();
-			clone.Discard(candidate);
-			var shanten = clone.CalculateShanten();
-			if (shanten < bestShanten)
-			{
-				bestShanten = shanten;
-				bestCandidates.Clear();
-				bestCandidates.Add(candidate);
-			}
-			else if (shanten == bestShanten)
-			{
-				bestCandidates.Add(candidate);
-			}
-		}
-
-		foreach (var candidate in bestCandidates)
-		{
-			if (candidate.Suit == TileSuit.Honor || candidate.Rank is 1 or 9)
-			{
-				return candidate;
-			}
-		}
-
-		return bestCandidates[0];
-	}
+	private static Tile ChooseBestTile(Hand hand, IEnumerable<Tile> candidates) =>
+		ShantenTileSelector.PreferYaochuu(ShantenTileSelector.FindBestShantenTiles(hand, candidates));
 }
