@@ -1146,6 +1146,68 @@ public class HandTests
 		Assert.Equal(startingTiles, hand.ConcealedTiles);
 	}
 
+	/// <summary>パス条件: 聴牌中（両面待ち）の GetWaitingTiles() が、待ち牌の種類（2種）を返すこと。</summary>
+	[Fact]
+	public void GetWaitingTiles_RyanmenWait_ReturnsBothWaitingKinds()
+	{
+		var hand = new Hand(CreateRyanmenTenpaiTiles());
+
+		var waitingTiles = hand.GetWaitingTiles();
+
+		Assert.Equal(
+			[new Tile(TileSuit.Man, 3), new Tile(TileSuit.Man, 6)],
+			waitingTiles.OrderBy(tile => tile.Rank));
+	}
+
+	/// <summary>パス条件: 聴牌でない場合、GetWaitingTiles() が空を返すこと。</summary>
+	[Fact]
+	public void GetWaitingTiles_NotTenpai_ReturnsEmpty()
+	{
+		List<Tile> scatteredTiles =
+		[
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 3), new Tile(TileSuit.Man, 5),
+			new Tile(TileSuit.Man, 7), new Tile(TileSuit.Man, 9),
+			new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 3), new Tile(TileSuit.Pin, 5),
+			new Tile(TileSuit.Pin, 7),
+			new Tile(TileSuit.Sou, 1), new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 5),
+			new Tile(TileSuit.Sou, 7),
+		];
+		var hand = new Hand(scatteredTiles);
+
+		Assert.Empty(hand.GetWaitingTiles());
+	}
+
+	/// <summary>パス条件: 自分の待ち牌を過去に自分で捨てていた場合、IsDiscardFuriten が true になること（通常フリテン）。</summary>
+	[Fact]
+	public void IsDiscardFuriten_DiscardedOwnWaitingTile_ReturnsTrue()
+	{
+		var hand = new Hand(CreateRyanmenTenpaiTiles());
+		hand.Draw(new Tile(TileSuit.Man, 3));
+		hand.Discard(new Tile(TileSuit.Man, 3));
+
+		Assert.True(hand.IsDiscardFuriten);
+	}
+
+	/// <summary>パス条件: 自分の待ち牌を捨てていなければ、IsDiscardFuriten が false のままであること。</summary>
+	[Fact]
+	public void IsDiscardFuriten_DidNotDiscardOwnWaitingTile_ReturnsFalse()
+	{
+		var hand = new Hand(CreateRyanmenTenpaiTiles());
+		hand.Draw(new Tile(TileSuit.Honor, 7));
+		hand.Discard(new Tile(TileSuit.Honor, 7));
+
+		Assert.False(hand.IsDiscardFuriten);
+	}
+
+	private static List<Tile> CreateRyanmenTenpaiTiles() =>
+	[
+		new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3),
+		new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 3),
+		new Tile(TileSuit.Sou, 1), new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 3),
+		new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1),
+		new Tile(TileSuit.Man, 4), new Tile(TileSuit.Man, 5),
+	];
+
 	/// <summary>パス条件: ツモ和了後の手牌（副露なし・断幺九の標準形）から DetermineYaku() で Yaku.Tanyao が判定できること。</summary>
 	[Fact]
 	public void DetermineYaku_NoMelds_StandardForm_ContainsTanyao()

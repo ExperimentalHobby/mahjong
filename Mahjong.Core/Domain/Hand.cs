@@ -3,6 +3,8 @@ namespace Mahjong.Core.Domain;
 /// <summary>1人分の手牌（門前）。ツモ・打牌・捨て牌履歴を管理する。</summary>
 public sealed class Hand
 {
+	private static readonly IReadOnlyList<Tile> AllTileKinds = BuildAllTileKinds();
+
 	private readonly List<Tile> _concealedTiles;
 	private readonly List<Tile> _discards = [];
 	private readonly List<Meld> _melds = [];
@@ -306,6 +308,27 @@ public sealed class Hand
 	}
 
 	/// <summary>
+	/// 聴牌している場合、和了牌となる牌の種類の一覧を返す（種類ごとに1枚。赤ドラの区別はしない）。
+	/// 聴牌していなければ空。打牌待ちでない状態（自分の手番でない間）が対象。
+	/// </summary>
+	/// <exception cref="InvalidOperationException">打牌待ち（ツモ直後）の場合。</exception>
+	public IReadOnlyList<Tile> GetWaitingTiles() => AllTileKinds.Where(CanWinOn).ToList();
+
+	/// <summary>
+	/// 聴牌中、自分の待ち牌のいずれかを過去に自分で捨てたことがある場合に<c>true</c>になる（通常フリテン）。
+	/// 聴牌していなければ<c>false</c>。打牌待ちでない状態（自分の手番でない間）が対象。
+	/// </summary>
+	/// <exception cref="InvalidOperationException">打牌待ち（ツモ直後）の場合。</exception>
+	public bool IsDiscardFuriten
+	{
+		get
+		{
+			var waitingTiles = GetWaitingTiles();
+			return _discards.Any(discard => waitingTiles.Any(wait => wait.Suit == discard.Suit && wait.Rank == discard.Rank));
+		}
+	}
+
+	/// <summary>
 	/// ツモ和了後の手牌（門前牌+副露）に成立している役を判定する。
 	/// </summary>
 	/// <exception cref="InvalidOperationException">打牌待ち（ツモ直後）でない場合。</exception>
@@ -357,6 +380,26 @@ public sealed class Hand
 
 	/// <summary>リーチ宣言中（<see cref="IsRiichi"/>が<c>true</c>）であれば、役の一覧に<see cref="Yaku.Riichi"/>を加える。</summary>
 	private IReadOnlyList<Yaku> IncludeRiichi(IReadOnlyList<Yaku> yaku) => _isRiichi ? [.. yaku, Yaku.Riichi] : yaku;
+
+	/// <summary>34種類の牌を1枚ずつ列挙する（<see cref="GetWaitingTiles"/>で全種類を仮に加えて完成判定するために使う）。</summary>
+	private static List<Tile> BuildAllTileKinds()
+	{
+		var tiles = new List<Tile>(34);
+		foreach (var suit in new[] { TileSuit.Man, TileSuit.Pin, TileSuit.Sou })
+		{
+			for (var rank = 1; rank <= 9; rank++)
+			{
+				tiles.Add(new Tile(suit, rank));
+			}
+		}
+
+		for (var rank = 1; rank <= 7; rank++)
+		{
+			tiles.Add(new Tile(TileSuit.Honor, rank));
+		}
+
+		return tiles;
+	}
 
 	/// <summary>打牌待ち（ツモ直後）でないことを確認する。</summary>
 	/// <exception cref="InvalidOperationException">打牌待ちの場合。</exception>

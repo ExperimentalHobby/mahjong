@@ -26,6 +26,8 @@ public sealed class MahjongEngine
 	private readonly HashSet<Seat> _doubleRiichiSeats;
 	private readonly HashSet<Seat> _ippatsuEligibleSeats;
 	private readonly HashSet<Seat> _seatsWithCalledDiscard;
+	private readonly HashSet<Seat> _temporarilyFuritenSeats;
+	private readonly HashSet<Seat> _permanentlyFuritenSeats;
 	private int _riichiStickPot;
 	private (TileSuit Suit, int Rank)? _kuikaeForbiddenKind;
 
@@ -36,7 +38,8 @@ public sealed class MahjongEngine
 		bool isChankanTile = false, Dictionary<Seat, int>? scores = null, bool hasAnyCallOccurred = false,
 		IEnumerable<Seat>? doubleRiichiSeats = null, IEnumerable<Seat>? ippatsuEligibleSeats = null,
 		int honbaCount = 0, int riichiStickPot = 0, Seat dealerSeat = Seat.East,
-		IEnumerable<Seat>? seatsWithCalledDiscard = null)
+		IEnumerable<Seat>? seatsWithCalledDiscard = null, IEnumerable<Seat>? temporarilyFuritenSeats = null,
+		IEnumerable<Seat>? permanentlyFuritenSeats = null)
 	{
 		_wall = wall;
 		_hands = hands;
@@ -51,6 +54,8 @@ public sealed class MahjongEngine
 		_doubleRiichiSeats = doubleRiichiSeats is null ? [] : [.. doubleRiichiSeats];
 		_ippatsuEligibleSeats = ippatsuEligibleSeats is null ? [] : [.. ippatsuEligibleSeats];
 		_seatsWithCalledDiscard = seatsWithCalledDiscard is null ? [] : [.. seatsWithCalledDiscard];
+		_temporarilyFuritenSeats = temporarilyFuritenSeats is null ? [] : [.. temporarilyFuritenSeats];
+		_permanentlyFuritenSeats = permanentlyFuritenSeats is null ? [] : [.. permanentlyFuritenSeats];
 		HonbaCount = honbaCount;
 		_riichiStickPot = riichiStickPot;
 		DealerSeat = dealerSeat;
@@ -207,6 +212,11 @@ public sealed class MahjongEngine
 	/// <exception cref="InvalidOperationException">生牌山が0枚のときに呼び出した場合。</exception>
 	public void DrawForCurrentPlayer()
 	{
+		if (LastDiscard is { } lastDiscard)
+		{
+			MarkSeatsThatCouldHaveRonned(lastDiscard.Tile, lastDiscard.Discarder);
+		}
+
 		LastDiscard = null;
 		_isRinshanDraw = false;
 		_isChankanTile = false;
@@ -232,6 +242,7 @@ public sealed class MahjongEngine
 		_isChankanTile = false;
 		_kuikaeForbiddenKind = null;
 		_ippatsuEligibleSeats.Remove(discarder);
+		_temporarilyFuritenSeats.Remove(discarder);
 		CheckSuufonRenda(tile);
 		CurrentTurn = NextSeat(discarder);
 	}
@@ -257,6 +268,7 @@ public sealed class MahjongEngine
 		LastDiscard = (tile, discarder);
 		_isChankanTile = false;
 		_ippatsuEligibleSeats.Add(discarder);
+		_temporarilyFuritenSeats.Remove(discarder);
 		_scores[discarder] -= 1000;
 		_riichiStickPot += 1000;
 		CheckSuufonRenda(tile);
@@ -289,6 +301,37 @@ public sealed class MahjongEngine
 			IsSuufonRendaDraw = true;
 		}
 	}
+
+	/// <summary>
+	/// 打牌者以外の座席のうち、<paramref name="discardedTile"/>でロン可能だった（<see cref="Hand.CanWinOn"/>が
+	/// <c>true</c>な）座席を、ロンせずに見送ったとみなして<see cref="_temporarilyFuritenSeats"/>に加える
+	/// （同巡内フリテン）。リーチ中の座席は同時に<see cref="_permanentlyFuritenSeats"/>にも加える
+	/// （リーチ後フリテン、局が終わるまで解除されない）。
+	/// </summary>
+	private void MarkSeatsThatCouldHaveRonned(Tile discardedTile, Seat discarder)
+	{
+		foreach (var seat in _hands.Keys.Where(seat => seat != discarder))
+		{
+			if (!_hands[seat].CanWinOn(discardedTile))
+			{
+				continue;
+			}
+
+			_temporarilyFuritenSeats.Add(seat);
+			if (_hands[seat].IsRiichi)
+			{
+				_permanentlyFuritenSeats.Add(seat);
+			}
+		}
+	}
+
+	/// <summary>
+	/// <paramref name="seat"/>が現在フリテン（通常・同巡内・リーチ後のいずれか）でロンできない状態かを判定する。
+	/// </summary>
+	private bool IsFuriten(Seat seat) =>
+		_permanentlyFuritenSeats.Contains(seat) ||
+		_temporarilyFuritenSeats.Contains(seat) ||
+		_hands[seat].IsDiscardFuriten;
 
 	/// <summary>
 	/// 現在の手番のプレイヤーが九種九牌を宣言する。第一巡・鳴きなしの自分の打牌前で、
@@ -342,6 +385,7 @@ public sealed class MahjongEngine
 			throw new ArgumentException("自分の捨て牌はポンできません。", nameof(caller));
 		}
 
+		MarkSeatsThatCouldHaveRonned(lastDiscard.Tile, lastDiscard.Discarder);
 		_hands[caller].Pon(lastDiscard.Tile, handTile1, handTile2);
 		CurrentTurn = caller;
 		LastDiscard = null;
@@ -377,6 +421,7 @@ public sealed class MahjongEngine
 			throw new ArgumentException("チーは上家の捨て牌に対してのみ可能です。", nameof(caller));
 		}
 
+		MarkSeatsThatCouldHaveRonned(lastDiscard.Tile, lastDiscard.Discarder);
 		_hands[caller].Chi(lastDiscard.Tile, handTile1, handTile2);
 		CurrentTurn = caller;
 		LastDiscard = null;
@@ -406,7 +451,8 @@ public sealed class MahjongEngine
 	/// <exception cref="ArgumentException">
 	/// <paramref name="callers"/>が空の場合、同じ座席を複数回指定した場合、
 	/// いずれかが自分自身の捨て牌に対してロンしようとした場合、
-	/// またはいずれかの手牌が捨て牌を加えても和了形にならない場合。
+	/// いずれかの手牌が捨て牌を加えても和了形にならない場合、
+	/// またはいずれかがフリテン（通常・同巡内・リーチ後のいずれか）の場合。
 	/// </exception>
 	public void CallRon(IReadOnlyList<Seat> callers)
 	{
@@ -435,6 +481,11 @@ public sealed class MahjongEngine
 			if (!_hands[caller].CanWinOn(lastDiscard.Tile))
 			{
 				throw new ArgumentException($"捨て牌を加えても和了形になりません: {caller}", nameof(callers));
+			}
+
+			if (IsFuriten(caller))
+			{
+				throw new ArgumentException($"フリテンのためロンできません: {caller}", nameof(callers));
 			}
 		}
 
@@ -537,6 +588,7 @@ public sealed class MahjongEngine
 			throw new ArgumentException("自分の捨て牌はカンできません。", nameof(caller));
 		}
 
+		MarkSeatsThatCouldHaveRonned(lastDiscard.Tile, lastDiscard.Discarder);
 		_hands[caller].OpenKan(lastDiscard.Tile, handTile1, handTile2, handTile3);
 		CurrentTurn = caller;
 		LastDiscard = null;
@@ -824,7 +876,8 @@ public sealed class MahjongEngine
 		return new MahjongEngine(
 			_wall.Clone(), clonedHands, CurrentTurn, LastDiscard, Winners, RoundWind, _isRinshanDraw, _isChankanTile,
 			new Dictionary<Seat, int>(_scores), _hasAnyCallOccurred, _doubleRiichiSeats, _ippatsuEligibleSeats,
-			HonbaCount, _riichiStickPot, DealerSeat, _seatsWithCalledDiscard)
+			HonbaCount, _riichiStickPot, DealerSeat, _seatsWithCalledDiscard, _temporarilyFuritenSeats,
+			_permanentlyFuritenSeats)
 		{
 			WinningYaku = WinningYaku,
 			WinningHan = WinningHan,
