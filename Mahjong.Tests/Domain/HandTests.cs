@@ -148,6 +148,39 @@ public class HandTests
 		Assert.Equal([firstDraw, secondDraw], hand.Discards);
 	}
 
+	/// <summary>パス条件: 配牌直後（ツモ前）は HasPendingTile が false であること。</summary>
+	[Fact]
+	public void HasPendingTile_BeforeDraw_ReturnsFalse()
+	{
+		var hand = new Hand(CreateThirteenTiles());
+
+		Assert.False(hand.HasPendingTile);
+	}
+
+	/// <summary>パス条件: Draw() 後は HasPendingTile が true になること。</summary>
+	[Fact]
+	public void HasPendingTile_AfterDraw_ReturnsTrue()
+	{
+		var hand = new Hand(CreateThirteenTiles());
+
+		hand.Draw(new Tile(TileSuit.Sou, 9));
+
+		Assert.True(hand.HasPendingTile);
+	}
+
+	/// <summary>パス条件: Discard() 後は HasPendingTile が false に戻ること。</summary>
+	[Fact]
+	public void HasPendingTile_AfterDiscard_ReturnsFalseAgain()
+	{
+		var hand = new Hand(CreateThirteenTiles());
+		var drawnTile = new Tile(TileSuit.Sou, 9);
+		hand.Draw(drawnTile);
+
+		hand.Discard(drawnTile);
+
+		Assert.False(hand.HasPendingTile);
+	}
+
 	private static List<Tile> CreateThirteenTilesWithDuplicatePinOne()
 	{
 		var tiles = CreateThirteenTiles();
@@ -763,6 +796,48 @@ public class HandTests
 		hand.AddedKan(new Tile(TileSuit.Pin, 1));
 
 		Assert.Throws<InvalidOperationException>(() => hand.Discard(new Tile(TileSuit.Man, 2)));
+	}
+
+	/// <summary>パス条件: 既存のポンに対応する牌をツモした場合、その種類が GetAddedKanCandidates() に含まれること。</summary>
+	[Fact]
+	public void GetAddedKanCandidates_MatchingPonTileDrawn_ContainsTile()
+	{
+		var hand = CreateHandWithPonAndDrawnFourthTile();
+
+		var candidates = hand.GetAddedKanCandidates();
+
+		Assert.Contains(new Tile(TileSuit.Pin, 1), candidates);
+	}
+
+	/// <summary>パス条件: 対応するポンが無い場合、その牌の種類は GetAddedKanCandidates() に含まれないこと。</summary>
+	[Fact]
+	public void GetAddedKanCandidates_NoMatchingPon_ExcludesTile()
+	{
+		var hand = new Hand(CreateThirteenTiles());
+		hand.Draw(new Tile(TileSuit.Pin, 1));
+
+		var candidates = hand.GetAddedKanCandidates();
+
+		Assert.DoesNotContain(new Tile(TileSuit.Pin, 1), candidates);
+	}
+
+	/// <summary>パス条件: ツモ前（打牌待ちでない）場合、GetAddedKanCandidates() が空を返すこと。</summary>
+	[Fact]
+	public void GetAddedKanCandidates_WhenNotPending_ReturnsEmpty()
+	{
+		List<Tile> startingTiles =
+		[
+			new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 1),
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1),
+			new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 4),
+			new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1),
+			new Tile(TileSuit.Sou, 9), new Tile(TileSuit.Man, 9),
+		];
+		var hand = new Hand(startingTiles);
+		hand.Pon(new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 1));
+		hand.Discard(new Tile(TileSuit.Man, 9));
+
+		Assert.Empty(hand.GetAddedKanCandidates());
 	}
 
 	/// <summary>パス条件: 副露なし・標準形で完成している14枚の場合、IsComplete() が true になること。</summary>
@@ -1394,6 +1469,88 @@ public class HandTests
 		Assert.Throws<InvalidOperationException>(() => hand.Riichi(new Tile(TileSuit.Man, 1)));
 	}
 
+	/// <summary>パス条件: 打牌すると聴牌を維持する牌が GetRiichiCandidates() に含まれること。</summary>
+	[Fact]
+	public void GetRiichiCandidates_DiscardLeavesTenpai_ContainsTile()
+	{
+		List<Tile> startingTiles =
+		[
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1),
+			new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 2),
+			new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 3),
+			new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1),
+			new Tile(TileSuit.Man, 9),
+		];
+		var hand = new Hand(startingTiles);
+		hand.Draw(new Tile(TileSuit.Sou, 9));
+
+		var candidates = hand.GetRiichiCandidates();
+
+		Assert.Contains(new Tile(TileSuit.Man, 9), candidates);
+		Assert.Contains(new Tile(TileSuit.Sou, 9), candidates);
+	}
+
+	/// <summary>パス条件: 打牌すると聴牌にならない牌は GetRiichiCandidates() に含まれないこと。</summary>
+	[Fact]
+	public void GetRiichiCandidates_DiscardDoesNotLeaveTenpai_ExcludesTile()
+	{
+		List<Tile> startingTiles =
+		[
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1),
+			new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 2),
+			new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 3),
+			new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1),
+			new Tile(TileSuit.Man, 9),
+		];
+		var hand = new Hand(startingTiles);
+		hand.Draw(new Tile(TileSuit.Sou, 9));
+
+		var candidates = hand.GetRiichiCandidates();
+
+		Assert.DoesNotContain(new Tile(TileSuit.Man, 1), candidates);
+	}
+
+	/// <summary>パス条件: 既にリーチ宣言済みの場合、GetRiichiCandidates() が空を返すこと。</summary>
+	[Fact]
+	public void GetRiichiCandidates_AlreadyRiichi_ReturnsEmpty()
+	{
+		var hand = CreateRiichiDeclaredHand();
+		hand.Draw(new Tile(TileSuit.Pin, 9));
+
+		Assert.Empty(hand.GetRiichiCandidates());
+	}
+
+	/// <summary>パス条件: 副露がある場合、GetRiichiCandidates() が空を返すこと。</summary>
+	[Fact]
+	public void GetRiichiCandidates_WithMeld_ReturnsEmpty()
+	{
+		List<Tile> startingTiles =
+		[
+			new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 1),
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1),
+			new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 4),
+			new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1),
+			new Tile(TileSuit.Sou, 9), new Tile(TileSuit.Man, 9),
+		];
+		var hand = new Hand(startingTiles);
+		hand.Pon(new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 1));
+		hand.Discard(new Tile(TileSuit.Man, 9));
+		hand.Draw(new Tile(TileSuit.Sou, 9));
+
+		Assert.Empty(hand.GetRiichiCandidates());
+	}
+
+	/// <summary>
+	/// パス条件: ツモ前（打牌待ちでない）場合、GetRiichiCandidates() が空を返すこと（例外にならないこと）。
+	/// </summary>
+	[Fact]
+	public void GetRiichiCandidates_WhenNotPending_ReturnsEmpty()
+	{
+		var hand = new Hand(CreateThirteenTiles());
+
+		Assert.Empty(hand.GetRiichiCandidates());
+	}
+
 	/// <summary>パス条件: リーチ後、直前にツモった牌以外を Discard() しようとすると ArgumentException になること。</summary>
 	[Fact]
 	public void Discard_AfterRiichi_WithTileOtherThanDrawnTile_Throws()
@@ -1498,6 +1655,62 @@ public class HandTests
 
 		Assert.Throws<ArgumentException>(() => hand.ClosedKan(
 			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1)));
+	}
+
+	/// <summary>パス条件: 手牌に同じ種類の牌が4枚ある場合、その種類が GetClosedKanCandidates() に含まれること。</summary>
+	[Fact]
+	public void GetClosedKanCandidates_FourOfKindInHand_ContainsTile()
+	{
+		var hand = new Hand(CreateThirteenTilesWithTriplicatePinOne());
+		hand.Draw(new Tile(TileSuit.Pin, 1));
+
+		var candidates = hand.GetClosedKanCandidates();
+
+		Assert.Contains(new Tile(TileSuit.Pin, 1), candidates);
+	}
+
+	/// <summary>
+	/// パス条件: リーチ後、直前にツモった牌を含まない4枚組は GetClosedKanCandidates() に含まれないこと。
+	/// </summary>
+	[Fact]
+	public void GetClosedKanCandidates_AfterRiichi_WithoutDrawnTileIncluded_ExcludesTile()
+	{
+		List<Tile> startingTiles =
+		[
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1),
+			new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 2),
+			new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 3),
+			new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1),
+		];
+		var hand = new Hand(startingTiles);
+		hand.Draw(new Tile(TileSuit.Honor, 2));
+		hand.Riichi(new Tile(TileSuit.Honor, 2));
+		hand.Draw(new Tile(TileSuit.Honor, 7));
+
+		var candidates = hand.GetClosedKanCandidates();
+
+		Assert.DoesNotContain(new Tile(TileSuit.Man, 1), candidates);
+	}
+
+	/// <summary>パス条件: リーチ後、直前にツモった牌を含む4枚組は GetClosedKanCandidates() に含まれること。</summary>
+	[Fact]
+	public void GetClosedKanCandidates_AfterRiichi_WithDrawnTileIncluded_ContainsTile()
+	{
+		var hand = CreateRiichiDeclaredHand();
+		hand.Draw(new Tile(TileSuit.Man, 1));
+
+		var candidates = hand.GetClosedKanCandidates();
+
+		Assert.Contains(new Tile(TileSuit.Man, 1), candidates);
+	}
+
+	/// <summary>パス条件: ツモ前（打牌待ちでない）場合、GetClosedKanCandidates() が空を返すこと。</summary>
+	[Fact]
+	public void GetClosedKanCandidates_WhenNotPending_ReturnsEmpty()
+	{
+		var hand = new Hand(CreateThirteenTilesWithTriplicatePinOne());
+
+		Assert.Empty(hand.GetClosedKanCandidates());
 	}
 
 	private static Hand CreateRiichiDeclaredHand()
