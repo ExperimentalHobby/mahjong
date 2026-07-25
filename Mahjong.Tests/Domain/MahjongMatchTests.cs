@@ -201,6 +201,36 @@ public class MahjongMatchTests
 		Assert.Equal(1, match.CurrentEngine.HonbaCount);
 	}
 
+	/// <summary>
+	/// パス条件: 四風連打（中途流局）成立時、AdvanceToNextHand() 後も親・場風が変わらず本場が1増えること
+	/// （三家和以外の中途流局も連荘扱いになることの確認）。
+	/// </summary>
+	[Fact]
+	public void AdvanceToNextHand_SuufonRendaDraw_KeepsDealerAndIncrementsHonba()
+	{
+		var eastWind = new Tile(TileSuit.Honor, 1);
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = CreateHandReadyToDiscardTile(eastWind),
+			[Seat.South] = CreateHandReadyToDiscardTile(eastWind),
+			[Seat.West] = CreateHandReadyToDiscardTile(eastWind),
+			[Seat.North] = CreateHandReadyToDiscardTile(eastWind),
+		};
+		var engine = new MahjongEngine(Wall.CreateShuffled(new Random(1)), hands, Seat.East, lastDiscard: null);
+		engine.Discard(eastWind);
+		engine.Discard(eastWind);
+		engine.Discard(eastWind);
+		engine.Discard(eastWind);
+		var match = new MahjongMatch(new Random(1), engine);
+
+		match.AdvanceToNextHand();
+
+		Assert.Equal(Seat.East, match.CurrentEngine.DealerSeat);
+		Assert.Equal(Seat.East, match.CurrentEngine.RoundWind);
+		Assert.Equal(1, match.CurrentEngine.HonbaCount);
+		Assert.False(match.IsMatchOver);
+	}
+
 	/// <summary>パス条件: 和了・流局後の持ち点が次局の初期 Scores に正しく引き継がれること。</summary>
 	[Fact]
 	public void AdvanceToNextHand_CarriesOverScoresFromFinishedHand()
@@ -463,4 +493,19 @@ public class MahjongMatchTests
 		new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 5), new Tile(TileSuit.Sou, 8),
 		new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 2), new Tile(TileSuit.Honor, 3), new Tile(TileSuit.Honor, 4),
 	];
+
+	private static Hand CreateHandReadyToDiscardTile(Tile tileToDiscard)
+	{
+		List<Tile> startingTiles =
+		[
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3),
+			new Tile(TileSuit.Man, 4), new Tile(TileSuit.Man, 5), new Tile(TileSuit.Man, 6),
+			new Tile(TileSuit.Man, 7), new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 9),
+			new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 3),
+			tileToDiscard,
+		];
+		var hand = new Hand(startingTiles);
+		hand.Draw(new Tile(TileSuit.Pin, 4));
+		return hand;
+	}
 }
