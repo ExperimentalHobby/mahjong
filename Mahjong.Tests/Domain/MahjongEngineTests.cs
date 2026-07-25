@@ -2544,7 +2544,12 @@ public class MahjongEngineTests
 		var rinshanTile = new Tile(TileSuit.Pin, 3);
 		var wall = new Wall(
 			liveWall: [new Tile(TileSuit.Honor, 1)],
-			deadWall: [new Tile(TileSuit.Honor, 2), rinshanTile]);
+			deadWall:
+			[
+				new Tile(TileSuit.Honor, 2), new Tile(TileSuit.Honor, 4),
+				new Tile(TileSuit.Honor, 4), new Tile(TileSuit.Honor, 4),
+				rinshanTile,
+			]);
 		var engine = new MahjongEngine(wall, hands, Seat.East, lastDiscard: null);
 
 		engine.CallClosedKan(manOne, manOne, manOne, manOne);
@@ -3228,6 +3233,93 @@ public class MahjongEngineTests
 		engine.CallTsumo();
 
 		Assert.Equal(3, engine.WinningHan[Seat.East]);
+	}
+
+	/// <summary>
+	/// パス条件: 誰か（本テストでは牌山レベルで直接シミュレート）のカンで公開されたカンドラ表示牌
+	/// （Man3表示→Man4）が、カンをしていない南家の和了にも加算されること（Tanyao=1 + MenzenTsumo=1 +
+	/// カンドラ1 = 3。カンドラが特定プレイヤーのMeldではなく卓全体で共有されることの確認）。
+	/// </summary>
+	[Fact]
+	public void CallTsumo_WithKanDoraRevealedAtTable_AddsKanDoraToWinningHan()
+	{
+		List<Tile> southStartingTiles =
+		[
+			new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3),
+			new Tile(TileSuit.Pin, 3), new Tile(TileSuit.Pin, 4), new Tile(TileSuit.Pin, 5),
+			new Tile(TileSuit.Sou, 5), new Tile(TileSuit.Sou, 6), new Tile(TileSuit.Sou, 7),
+			new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 8),
+			new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 2),
+		];
+		var southHand = new Hand(southStartingTiles);
+		southHand.Draw(new Tile(TileSuit.Man, 4));
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = southHand,
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		List<Tile> deadWall =
+		[
+			new Tile(TileSuit.Honor, 4), new Tile(TileSuit.Honor, 4),
+			new Tile(TileSuit.Man, 3), new Tile(TileSuit.Honor, 4),
+			new Tile(TileSuit.Honor, 4), new Tile(TileSuit.Honor, 4), new Tile(TileSuit.Honor, 4),
+			new Tile(TileSuit.Honor, 4), new Tile(TileSuit.Honor, 4), new Tile(TileSuit.Honor, 4),
+			new Tile(TileSuit.Honor, 4), new Tile(TileSuit.Honor, 4), new Tile(TileSuit.Honor, 4),
+			new Tile(TileSuit.Sou, 1),
+		];
+		var wall = new Wall(liveWall: [new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 1)], deadWall);
+		wall.DrawReplacement();
+		var engine = new MahjongEngine(wall, hands, Seat.South, lastDiscard: null, hasAnyCallOccurred: true);
+
+		engine.CallTsumo();
+
+		Assert.Equal(3, engine.WinningHan[Seat.South]);
+	}
+
+	/// <summary>
+	/// パス条件: リーチしている和了では、カン裏ドラ表示牌（Man3表示→Man4）が手牌に一致していれば
+	/// カン裏ドラも加算されること（Riichi=1 + MenzenTsumo=1 + Tanyao=1 + カン裏ドラ1 = 4）。
+	/// </summary>
+	[Fact]
+	public void CallTsumo_WithRiichiAndKanUraDoraRevealed_AddsKanUraDoraToWinningHan()
+	{
+		List<Tile> southStartingTiles =
+		[
+			new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3),
+			new Tile(TileSuit.Pin, 3), new Tile(TileSuit.Pin, 4), new Tile(TileSuit.Pin, 5),
+			new Tile(TileSuit.Sou, 5), new Tile(TileSuit.Sou, 6), new Tile(TileSuit.Sou, 7),
+			new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 8),
+			new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 2),
+		];
+		var southHand = new Hand(southStartingTiles);
+		southHand.Draw(new Tile(TileSuit.Honor, 7));
+		southHand.Riichi(new Tile(TileSuit.Honor, 7));
+		southHand.Draw(new Tile(TileSuit.Man, 4));
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = southHand,
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		List<Tile> deadWall =
+		[
+			new Tile(TileSuit.Honor, 4), new Tile(TileSuit.Honor, 4),
+			new Tile(TileSuit.Honor, 4), new Tile(TileSuit.Man, 3),
+			new Tile(TileSuit.Honor, 4), new Tile(TileSuit.Honor, 4), new Tile(TileSuit.Honor, 4),
+			new Tile(TileSuit.Honor, 4), new Tile(TileSuit.Honor, 4), new Tile(TileSuit.Honor, 4),
+			new Tile(TileSuit.Honor, 4), new Tile(TileSuit.Honor, 4), new Tile(TileSuit.Honor, 4),
+			new Tile(TileSuit.Sou, 1),
+		];
+		var wall = new Wall(liveWall: [new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 1)], deadWall);
+		wall.DrawReplacement();
+		var engine = new MahjongEngine(wall, hands, Seat.South, lastDiscard: null);
+
+		engine.CallTsumo();
+
+		Assert.Equal(4, engine.WinningHan[Seat.South]);
 	}
 
 	/// <summary>パス条件: リーチ宣言で持ち点が1000点減り、RiichiStickPotが1000点増えること。</summary>
