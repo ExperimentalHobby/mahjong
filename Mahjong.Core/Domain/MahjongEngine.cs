@@ -14,7 +14,8 @@ namespace Mahjong.Core.Domain;
 /// </summary>
 public sealed class MahjongEngine
 {
-	private const int StartingScore = 25000;
+	/// <summary>配給原点（対局開始時の持ち点）。<see cref="FinalScoreCalculator"/>のオカ計算でも再利用する。</summary>
+	internal const int StartingScore = 25000;
 
 	private readonly Wall _wall;
 	private readonly Dictionary<Seat, Hand> _hands;
