@@ -3614,6 +3614,335 @@ public class MahjongEngineTests
 		Assert.Throws<InvalidOperationException>(() => engine.SettleExhaustiveDraw());
 	}
 
+	/// <summary>パス条件: 鳴きなしで全員の第一打が同じ風牌の場合、IsSuufonRendaDraw が true になること。</summary>
+	[Fact]
+	public void Discard_AllFourSeatsDiscardSameWindWithNoCalls_SetsSuufonRendaDraw()
+	{
+		var eastWind = new Tile(TileSuit.Honor, 1);
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = CreateHandReadyToDiscardTile(eastWind),
+			[Seat.South] = CreateHandReadyToDiscardTile(eastWind),
+			[Seat.West] = CreateHandReadyToDiscardTile(eastWind),
+			[Seat.North] = CreateHandReadyToDiscardTile(eastWind),
+		};
+		var engine = new MahjongEngine(Wall.CreateShuffled(new Random(1)), hands, Seat.East, lastDiscard: null);
+
+		engine.Discard(eastWind);
+		engine.Discard(eastWind);
+		engine.Discard(eastWind);
+		engine.Discard(eastWind);
+
+		Assert.True(engine.IsSuufonRendaDraw);
+	}
+
+	/// <summary>パス条件: 第一打の風牌が1人でも異なる場合、IsSuufonRendaDraw が false のままであること。</summary>
+	[Fact]
+	public void Discard_OneSeatDiscardsDifferentWind_DoesNotSetSuufonRendaDraw()
+	{
+		var eastWind = new Tile(TileSuit.Honor, 1);
+		var southWind = new Tile(TileSuit.Honor, 2);
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = CreateHandReadyToDiscardTile(eastWind),
+			[Seat.South] = CreateHandReadyToDiscardTile(eastWind),
+			[Seat.West] = CreateHandReadyToDiscardTile(eastWind),
+			[Seat.North] = CreateHandReadyToDiscardTile(southWind),
+		};
+		var engine = new MahjongEngine(Wall.CreateShuffled(new Random(1)), hands, Seat.East, lastDiscard: null);
+
+		engine.Discard(eastWind);
+		engine.Discard(eastWind);
+		engine.Discard(eastWind);
+		engine.Discard(southWind);
+
+		Assert.False(engine.IsSuufonRendaDraw);
+	}
+
+	/// <summary>パス条件: 鳴きが発生済みの場合、第一打が同じ風牌でも IsSuufonRendaDraw が false のままであること。</summary>
+	[Fact]
+	public void Discard_AllFourSeatsDiscardSameWindAfterCallOccurred_DoesNotSetSuufonRendaDraw()
+	{
+		var eastWind = new Tile(TileSuit.Honor, 1);
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = CreateHandReadyToDiscardTile(eastWind),
+			[Seat.South] = CreateHandReadyToDiscardTile(eastWind),
+			[Seat.West] = CreateHandReadyToDiscardTile(eastWind),
+			[Seat.North] = CreateHandReadyToDiscardTile(eastWind),
+		};
+		var engine = new MahjongEngine(
+			Wall.CreateShuffled(new Random(1)), hands, Seat.East, lastDiscard: null, hasAnyCallOccurred: true);
+
+		engine.Discard(eastWind);
+		engine.Discard(eastWind);
+		engine.Discard(eastWind);
+		engine.Discard(eastWind);
+
+		Assert.False(engine.IsSuufonRendaDraw);
+	}
+
+	/// <summary>パス条件: 4人全員がリーチした場合、IsSuuchaRiichiDraw が true になること。</summary>
+	[Fact]
+	public void Riichi_AllFourSeatsDeclareRiichi_SetsSuuchaRiichiDraw()
+	{
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = CreateTenpaiHandReadyToRiichi(),
+			[Seat.South] = CreateTenpaiHandReadyToRiichi(),
+			[Seat.West] = CreateTenpaiHandReadyToRiichi(),
+			[Seat.North] = CreateTenpaiHandReadyToRiichi(),
+		};
+		var engine = new MahjongEngine(Wall.CreateShuffled(new Random(1)), hands, Seat.East, lastDiscard: null);
+		var riichiTile = new Tile(TileSuit.Honor, 7);
+
+		engine.Riichi(riichiTile);
+		engine.Riichi(riichiTile);
+		engine.Riichi(riichiTile);
+		engine.Riichi(riichiTile);
+
+		Assert.True(engine.IsSuuchaRiichiDraw);
+	}
+
+	/// <summary>パス条件: 3人のみリーチの場合、IsSuuchaRiichiDraw が false のままであること。</summary>
+	[Fact]
+	public void Riichi_OnlyThreeSeatsDeclareRiichi_DoesNotSetSuuchaRiichiDraw()
+	{
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = CreateTenpaiHandReadyToRiichi(),
+			[Seat.South] = CreateTenpaiHandReadyToRiichi(),
+			[Seat.West] = CreateTenpaiHandReadyToRiichi(),
+			[Seat.North] = new Hand(CreateNotenFillerTiles()),
+		};
+		var engine = new MahjongEngine(Wall.CreateShuffled(new Random(1)), hands, Seat.East, lastDiscard: null);
+		var riichiTile = new Tile(TileSuit.Honor, 7);
+
+		engine.Riichi(riichiTile);
+		engine.Riichi(riichiTile);
+		engine.Riichi(riichiTile);
+
+		Assert.False(engine.IsSuuchaRiichiDraw);
+	}
+
+	/// <summary>
+	/// パス条件: 第一巡・鳴きなしで老頭牌・字牌が9種類以上の手牌で CallKyuushuKyuuhai() を呼ぶと
+	/// IsKyuushuKyuuhaiDraw が true になること。
+	/// </summary>
+	[Fact]
+	public void CallKyuushuKyuuhai_NineOrMoreYaochuuKinds_SetsKyuushuKyuuhaiDraw()
+	{
+		List<Tile> tiles =
+		[
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 9),
+			new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 9),
+			new Tile(TileSuit.Sou, 1), new Tile(TileSuit.Sou, 9),
+			new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 2), new Tile(TileSuit.Honor, 3),
+			new Tile(TileSuit.Honor, 4), new Tile(TileSuit.Honor, 5), new Tile(TileSuit.Honor, 6),
+			new Tile(TileSuit.Honor, 7),
+		];
+		var eastHand = new Hand(tiles);
+		eastHand.Draw(new Tile(TileSuit.Man, 5));
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = eastHand,
+			[Seat.South] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(Wall.CreateShuffled(new Random(1)), hands, Seat.East, lastDiscard: null);
+
+		engine.CallKyuushuKyuuhai();
+
+		Assert.True(engine.IsKyuushuKyuuhaiDraw);
+	}
+
+	/// <summary>パス条件: 老頭牌・字牌が9種類未満の場合、CallKyuushuKyuuhai() は InvalidOperationException になること。</summary>
+	[Fact]
+	public void CallKyuushuKyuuhai_FewerThanNineYaochuuKinds_Throws()
+	{
+		var eastHand = new Hand(CreateThirteenFillerTiles());
+		eastHand.Draw(new Tile(TileSuit.Man, 5));
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = eastHand,
+			[Seat.South] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(Wall.CreateShuffled(new Random(1)), hands, Seat.East, lastDiscard: null);
+
+		Assert.Throws<InvalidOperationException>(() => engine.CallKyuushuKyuuhai());
+	}
+
+	/// <summary>
+	/// パス条件: 鳴きが発生済みの場合、老頭牌・字牌が9種類以上でも CallKyuushuKyuuhai() は
+	/// InvalidOperationException になること。
+	/// </summary>
+	[Fact]
+	public void CallKyuushuKyuuhai_AfterCallOccurred_Throws()
+	{
+		List<Tile> tiles =
+		[
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 9),
+			new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 9),
+			new Tile(TileSuit.Sou, 1), new Tile(TileSuit.Sou, 9),
+			new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 2), new Tile(TileSuit.Honor, 3),
+			new Tile(TileSuit.Honor, 4), new Tile(TileSuit.Honor, 5), new Tile(TileSuit.Honor, 6),
+			new Tile(TileSuit.Honor, 7),
+		];
+		var eastHand = new Hand(tiles);
+		eastHand.Draw(new Tile(TileSuit.Man, 5));
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = eastHand,
+			[Seat.South] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(
+			Wall.CreateShuffled(new Random(1)), hands, Seat.East, lastDiscard: null, hasAnyCallOccurred: true);
+
+		Assert.Throws<InvalidOperationException>(() => engine.CallKyuushuKyuuhai());
+	}
+
+	/// <summary>パス条件: 4本のカンが2人以上にまたがって成立した場合、IsSuukaikanDraw が true になること。</summary>
+	[Fact]
+	public void CallClosedKan_FourKansAcrossMultipleSeats_SetsSuukaikanDraw()
+	{
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = CreateHandReadyToAnkan(new Tile(TileSuit.Sou, 1)),
+			[Seat.South] = CreateHandReadyToAnkan(new Tile(TileSuit.Sou, 2)),
+			[Seat.West] = CreateHandReadyToAnkan(new Tile(TileSuit.Sou, 3)),
+			[Seat.North] = CreateHandReadyToAnkan(new Tile(TileSuit.Sou, 4)),
+		};
+		var engine = new MahjongEngine(Wall.CreateShuffled(new Random(1)), hands, Seat.East, lastDiscard: null);
+
+		engine.CallClosedKan(
+			new Tile(TileSuit.Sou, 1), new Tile(TileSuit.Sou, 1), new Tile(TileSuit.Sou, 1), new Tile(TileSuit.Sou, 1));
+		engine.Discard(engine.Hands[Seat.East].ConcealedTiles[^1]);
+		engine.CallClosedKan(
+			new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 2));
+		engine.Discard(engine.Hands[Seat.South].ConcealedTiles[^1]);
+		engine.CallClosedKan(
+			new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 3));
+		engine.Discard(engine.Hands[Seat.West].ConcealedTiles[^1]);
+		engine.CallClosedKan(
+			new Tile(TileSuit.Sou, 4), new Tile(TileSuit.Sou, 4), new Tile(TileSuit.Sou, 4), new Tile(TileSuit.Sou, 4));
+
+		Assert.True(engine.IsSuukaikanDraw);
+	}
+
+	/// <summary>パス条件: 4本のカンが1人による場合、IsSuukaikanDraw が false のままであること（続行）。</summary>
+	[Fact]
+	public void CallClosedKan_FourKansBySingleSeat_DoesNotSetSuukaikanDraw()
+	{
+		List<Tile> startingTiles =
+		[
+			new Tile(TileSuit.Sou, 1), new Tile(TileSuit.Sou, 1), new Tile(TileSuit.Sou, 1),
+			new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 2),
+			new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 3),
+			new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 1),
+			new Tile(TileSuit.Man, 9),
+		];
+		var eastHand = new Hand(startingTiles);
+		eastHand.Draw(new Tile(TileSuit.Sou, 1));
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = eastHand,
+			[Seat.South] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var wall = new Wall(
+			liveWall:
+			[
+				new Tile(TileSuit.Sou, 8), new Tile(TileSuit.Sou, 9),
+				new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Sou, 3),
+			],
+			deadWall: [new Tile(TileSuit.Man, 8), new Tile(TileSuit.Sou, 2)]);
+		var engine = new MahjongEngine(wall, hands, Seat.East, lastDiscard: null);
+
+		engine.CallClosedKan(
+			new Tile(TileSuit.Sou, 1), new Tile(TileSuit.Sou, 1), new Tile(TileSuit.Sou, 1), new Tile(TileSuit.Sou, 1));
+		engine.CallClosedKan(
+			new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 2));
+		engine.CallClosedKan(
+			new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 3));
+		engine.CallClosedKan(
+			new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 1));
+
+		Assert.False(engine.IsSuukaikanDraw);
+	}
+
+	/// <summary>パス条件: 四風連打・四家立直・九種九牌・四槓散了のいずれかが成立した場合、IsMidHandDraw が true になること。</summary>
+	[Fact]
+	public void IsMidHandDraw_WhenSuufonRendaDrawIsSet_ReturnsTrue()
+	{
+		var eastWind = new Tile(TileSuit.Honor, 1);
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = CreateHandReadyToDiscardTile(eastWind),
+			[Seat.South] = CreateHandReadyToDiscardTile(eastWind),
+			[Seat.West] = CreateHandReadyToDiscardTile(eastWind),
+			[Seat.North] = CreateHandReadyToDiscardTile(eastWind),
+		};
+		var engine = new MahjongEngine(Wall.CreateShuffled(new Random(1)), hands, Seat.East, lastDiscard: null);
+
+		engine.Discard(eastWind);
+		engine.Discard(eastWind);
+		engine.Discard(eastWind);
+		engine.Discard(eastWind);
+
+		Assert.True(engine.IsMidHandDraw);
+	}
+
+	private static Hand CreateHandReadyToDiscardTile(Tile tileToDiscard)
+	{
+		List<Tile> startingTiles =
+		[
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3),
+			new Tile(TileSuit.Man, 4), new Tile(TileSuit.Man, 5), new Tile(TileSuit.Man, 6),
+			new Tile(TileSuit.Man, 7), new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 9),
+			new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 3),
+			tileToDiscard,
+		];
+		var hand = new Hand(startingTiles);
+		hand.Draw(new Tile(TileSuit.Pin, 4));
+		return hand;
+	}
+
+	private static Hand CreateTenpaiHandReadyToRiichi()
+	{
+		List<Tile> startingTiles =
+		[
+			new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3),
+			new Tile(TileSuit.Pin, 3), new Tile(TileSuit.Pin, 4), new Tile(TileSuit.Pin, 5),
+			new Tile(TileSuit.Sou, 5), new Tile(TileSuit.Sou, 6), new Tile(TileSuit.Sou, 7),
+			new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 8),
+			new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 2),
+		];
+		var hand = new Hand(startingTiles);
+		hand.Draw(new Tile(TileSuit.Honor, 7));
+		return hand;
+	}
+
+	private static Hand CreateHandReadyToAnkan(Tile ankanTile)
+	{
+		List<Tile> startingTiles =
+		[
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3),
+			new Tile(TileSuit.Man, 4), new Tile(TileSuit.Man, 5), new Tile(TileSuit.Man, 6),
+			new Tile(TileSuit.Man, 7), new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 9),
+			new Tile(TileSuit.Pin, 1),
+			ankanTile, ankanTile, ankanTile,
+		];
+		var hand = new Hand(startingTiles);
+		hand.Draw(ankanTile);
+		return hand;
+	}
+
 	private static List<Tile> CreateNotenFillerTiles() =>
 	[
 		new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 5), new Tile(TileSuit.Man, 8),

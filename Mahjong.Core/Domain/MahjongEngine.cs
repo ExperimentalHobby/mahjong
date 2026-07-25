@@ -131,8 +131,32 @@ public sealed class MahjongEngine
 	/// </summary>
 	public bool IsTripleRonDraw { get; private set; }
 
-	/// <summary>生牌山が尽きて、かつ誰も和了しておらず三家和でもない場合に<c>true</c>になる（荒牌流局）。</summary>
-	public bool IsExhaustiveDraw => Winners.Count == 0 && !IsTripleRonDraw && LiveWallCount == 0;
+	/// <summary>
+	/// 鳴きが一切発生していない状態で、4人全員の第一打が同じ風牌だった場合（四風連打）に<c>true</c>になる。
+	/// </summary>
+	public bool IsSuufonRendaDraw { get; private set; }
+
+	/// <summary>4人全員がリーチを宣言した場合（四家立直）に<c>true</c>になる。</summary>
+	public bool IsSuuchaRiichiDraw { get; private set; }
+
+	/// <summary><see cref="CallKyuushuKyuuhai"/>が成立した場合（九種九牌）に<c>true</c>になる。</summary>
+	public bool IsKyuushuKyuuhaiDraw { get; private set; }
+
+	/// <summary>
+	/// 4本のカンが成立し、かつそれが1人による4本ではない（2人以上にまたがる）場合（四槓散了）に<c>true</c>になる。
+	/// </summary>
+	public bool IsSuukaikanDraw { get; private set; }
+
+	/// <summary>
+	/// 中途流局（三家和・四風連打・四家立直・九種九牌・四槓散了のいずれか）が成立しているかどうか。
+	/// これらのフラグは「その時点で成立し得る」ことを示すのみで、直後にツモ・ロンが成立する余地が
+	/// あるかどうか（四槓散了直後の嶺上ツモ、四家立直直後のロン等）の判定は呼び出し側の責務とする。
+	/// </summary>
+	public bool IsMidHandDraw =>
+		IsTripleRonDraw || IsSuufonRendaDraw || IsSuuchaRiichiDraw || IsKyuushuKyuuhaiDraw || IsSuukaikanDraw;
+
+	/// <summary>生牌山が尽きて、かつ誰も和了しておらず中途流局でもない場合に<c>true</c>になる（荒牌流局）。</summary>
+	public bool IsExhaustiveDraw => Winners.Count == 0 && !IsMidHandDraw && LiveWallCount == 0;
 
 	/// <summary>
 	/// 荒牌流局が成立し<see cref="SettleExhaustiveDraw"/>を呼んだ後、聴牌していた座席の一覧。
@@ -190,6 +214,7 @@ public sealed class MahjongEngine
 		LastDiscard = (tile, discarder);
 		_isChankanTile = false;
 		_ippatsuEligibleSeats.Remove(discarder);
+		CheckSuufonRenda(tile);
 		CurrentTurn = NextSeat(discarder);
 	}
 
@@ -216,7 +241,62 @@ public sealed class MahjongEngine
 		_ippatsuEligibleSeats.Add(discarder);
 		_scores[discarder] -= 1000;
 		_riichiStickPot += 1000;
+		CheckSuufonRenda(tile);
+		if (_hands.Values.All(hand => hand.IsRiichi))
+		{
+			IsSuuchaRiichiDraw = true;
+		}
+
 		CurrentTurn = NextSeat(discarder);
+	}
+
+	/// <summary>
+	/// 直前の打牌<paramref name="tile"/>が四風連打の条件（鳴きなし・4人全員の第一打が同じ風牌）を
+	/// 満たすかを判定し、満たせば<see cref="IsSuufonRendaDraw"/>を<c>true</c>にする。
+	/// </summary>
+	private void CheckSuufonRenda(Tile tile)
+	{
+		if (_hasAnyCallOccurred || tile.Suit != TileSuit.Honor || tile.Rank > 4)
+		{
+			return;
+		}
+
+		if (_hands.Values.Any(hand => hand.Discards.Count != 1))
+		{
+			return;
+		}
+
+		if (_hands.Values.All(hand => hand.Discards[0].Suit == tile.Suit && hand.Discards[0].Rank == tile.Rank))
+		{
+			IsSuufonRendaDraw = true;
+		}
+	}
+
+	/// <summary>
+	/// 現在の手番のプレイヤーが九種九牌を宣言する。第一巡・鳴きなしの自分の打牌前で、
+	/// 手牌（老頭牌・字牌）の種類が9種類以上ある場合のみ成立する。
+	/// </summary>
+	/// <exception cref="InvalidOperationException">
+	/// 第一巡・鳴きなしの自分の打牌前でない場合、または老頭牌・字牌の種類が9未満の場合。
+	/// </exception>
+	public void CallKyuushuKyuuhai()
+	{
+		if (_hasAnyCallOccurred || _hands[CurrentTurn].Discards.Count > 0)
+		{
+			throw new InvalidOperationException("九種九牌は第一巡・鳴きなしの自分の打牌前でのみ宣言できます。");
+		}
+
+		var yaochuuKindCount = _hands[CurrentTurn].ConcealedTiles
+			.Where(tile => tile.Suit == TileSuit.Honor || tile.Rank == 1 || tile.Rank == 9)
+			.Select(tile => (tile.Suit, tile.Rank))
+			.Distinct()
+			.Count();
+		if (yaochuuKindCount < 9)
+		{
+			throw new InvalidOperationException($"老頭牌・字牌が9種類未満のため九種九牌を宣言できません(実際: {yaochuuKindCount}種類)。");
+		}
+
+		IsKyuushuKyuuhaiDraw = true;
 	}
 
 	/// <summary>
@@ -444,6 +524,7 @@ public sealed class MahjongEngine
 		var rinshanTile = _wall.DrawReplacement();
 		_hands[caller].Draw(rinshanTile);
 		_isRinshanDraw = true;
+		CheckSuukaikan();
 	}
 
 	/// <summary>
@@ -461,6 +542,7 @@ public sealed class MahjongEngine
 		var rinshanTile = _wall.DrawReplacement();
 		_hands[CurrentTurn].Draw(rinshanTile);
 		_isRinshanDraw = true;
+		CheckSuukaikan();
 	}
 
 	/// <summary>
@@ -498,6 +580,23 @@ public sealed class MahjongEngine
 		var rinshanTile = _wall.DrawReplacement();
 		_hands[CurrentTurn].Draw(rinshanTile);
 		_isRinshanDraw = true;
+		CheckSuukaikan();
+	}
+
+	/// <summary>
+	/// 座席ごとの<see cref="Hand.Melds"/>からカン系Meldの合計数を求め、4本かつ1座席に偏っていなければ
+	/// （2人以上にまたがっていれば）<see cref="IsSuukaikanDraw"/>を<c>true</c>にする（四槓散了）。
+	/// </summary>
+	private void CheckSuukaikan()
+	{
+		var kanMeldCountBySeat = _hands.Values
+			.Select(hand => hand.Melds.Count(meld => meld.Type is MeldType.OpenKan or MeldType.ClosedKan or MeldType.AddedKan))
+			.ToList();
+		var totalKanCount = kanMeldCountBySeat.Sum();
+		if (totalKanCount == 4 && kanMeldCountBySeat.All(count => count != 4))
+		{
+			IsSuukaikanDraw = true;
+		}
 	}
 
 	/// <summary>

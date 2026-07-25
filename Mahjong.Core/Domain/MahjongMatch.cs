@@ -5,7 +5,8 @@ namespace Mahjong.Core.Domain;
 /// <see cref="MahjongMatch"/>は局から局への遷移（連荘・親の交代・場風の遷移）と終局判定
 /// （南場最終局の親流れ、トビ）を管理する。<see cref="MatchLength.Tonpuusen"/>を指定すると
 /// 東風戦（東場のみ）になる。終局後の最終順位・順位点（ウマ・オカ）は<see cref="CalculateFinalResults"/>で
-/// 計算する。西入・オーラス特別ルール・トリプルロン以外の中途流局（四風連打等）は対象外。
+/// 計算する。<see cref="MahjongEngine.IsMidHandDraw"/>（三家和・四風連打・四家立直・九種九牌・四槓散了）
+/// も他の中途流局と同様に連荘扱いとする。西入・オーラス特別ルールは対象外。
 /// </summary>
 public sealed class MahjongMatch
 {
@@ -50,7 +51,7 @@ public sealed class MahjongMatch
 	public void AdvanceToNextHand()
 	{
 		var engine = CurrentEngine;
-		if (engine.Winners.Count == 0 && !engine.IsTripleRonDraw && !engine.IsExhaustiveDraw)
+		if (engine.Winners.Count == 0 && !engine.IsMidHandDraw && !engine.IsExhaustiveDraw)
 		{
 			throw new InvalidOperationException("現在の局がまだ終了していません。");
 		}
@@ -68,7 +69,7 @@ public sealed class MahjongMatch
 
 		var dealerWon = engine.Winners.Contains(engine.DealerSeat);
 		var nonDealerWon = engine.Winners.Count > 0 && !dealerWon;
-		var renchan = dealerWon || engine.IsTripleRonDraw ||
+		var renchan = dealerWon || engine.IsMidHandDraw ||
 			(engine.IsExhaustiveDraw && engine.TenpaiSeats.Contains(engine.DealerSeat));
 		var nextHonbaCount = nonDealerWon ? 0 : engine.HonbaCount + 1;
 		var nextRiichiStickPot = engine.RiichiStickPot;
