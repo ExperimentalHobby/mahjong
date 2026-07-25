@@ -52,6 +52,9 @@ public sealed class Hand
 	/// <summary>リーチを宣言しているかどうか。</summary>
 	public bool IsRiichi => _isRiichi;
 
+	/// <summary>ツモ済み・打牌待ち（手牌14枚）かどうか。</summary>
+	public bool HasPendingTile => _hasPendingTile;
+
 	/// <summary>ツモ牌を手牌に加える（13→14枚）。</summary>
 	/// <exception cref="InvalidOperationException">既に14枚保持している場合。</exception>
 	public void Draw(Tile tile)
@@ -313,6 +316,80 @@ public sealed class Hand
 	/// </summary>
 	/// <exception cref="InvalidOperationException">打牌待ち（ツモ直後）の場合。</exception>
 	public IReadOnlyList<Tile> GetWaitingTiles() => AllTileKinds.Where(CanWinOn).ToList();
+
+	/// <summary>
+	/// リーチ宣言可能な打牌候補（打牌すると聴牌を維持する牌）の一覧を返す。ツモ済み・門前・未リーチでなければ空
+	/// （例外は投げない）。
+	/// </summary>
+	public IReadOnlyList<Tile> GetRiichiCandidates()
+	{
+		if (!_hasPendingTile || _isRiichi || _melds.Count > 0)
+		{
+			return [];
+		}
+
+		var candidates = new List<Tile>();
+		foreach (var tile in _concealedTiles.Distinct())
+		{
+			var remaining = new List<Tile>(_concealedTiles);
+			remaining.Remove(tile);
+			if (ShantenCalculator.CalculateShanten(remaining) == 0)
+			{
+				candidates.Add(tile);
+			}
+		}
+
+		return candidates;
+	}
+
+	/// <summary>
+	/// 暗槓可能な牌の種類の一覧を返す（手牌に同じ種類が4枚あるもの）。ツモ済みでなければ空。
+	/// リーチ後は直前にツモった牌を含む組み合わせのみ候補にする（例外は投げない）。
+	/// </summary>
+	public IReadOnlyList<Tile> GetClosedKanCandidates()
+	{
+		if (!_hasPendingTile)
+		{
+			return [];
+		}
+
+		var lastDrawnTile = _concealedTiles[^1];
+		var candidates = new List<Tile>();
+		foreach (var group in _concealedTiles.GroupBy(tile => (tile.Suit, tile.Rank)))
+		{
+			if (group.Count() != 4)
+			{
+				continue;
+			}
+
+			if (_isRiichi && !group.Any(tile => tile.Equals(lastDrawnTile)))
+			{
+				continue;
+			}
+
+			candidates.Add(group.First());
+		}
+
+		return candidates;
+	}
+
+	/// <summary>
+	/// 加槓可能な牌の種類の一覧を返す（既存のポンに対応する牌が手牌にあるもの）。ツモ済みでなければ空
+	/// （例外は投げない）。
+	/// </summary>
+	public IReadOnlyList<Tile> GetAddedKanCandidates()
+	{
+		if (!_hasPendingTile)
+		{
+			return [];
+		}
+
+		return _melds
+			.Where(meld => meld.Type == MeldType.Pon)
+			.Select(meld => meld.Tiles[0])
+			.Where(ponTile => _concealedTiles.Any(tile => IsSameKind(tile, ponTile)))
+			.ToList();
+	}
 
 	/// <summary>
 	/// 聴牌中、自分の待ち牌のいずれかを過去に自分で捨てたことがある場合に<c>true</c>になる（通常フリテン）。
