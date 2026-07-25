@@ -7,30 +7,45 @@ public sealed class Wall
 
 	private static readonly Seat[] DealingOrder = [Seat.East, Seat.South, Seat.West, Seat.North];
 
+	private const int MaxKanDoraCount = 4;
+
 	private readonly List<Tile> _liveWall;
 	private readonly List<Tile> _deadWall;
+	private int _revealedKanDoraCount;
 
 	/// <summary>テスト用に牌山を直接組み立てるための内部コンストラクタ。</summary>
-	internal Wall(List<Tile> liveWall, List<Tile> deadWall)
+	internal Wall(List<Tile> liveWall, List<Tile> deadWall, int revealedKanDoraCount = 0)
 	{
 		_liveWall = liveWall;
 		_deadWall = deadWall;
+		_revealedKanDoraCount = revealedKanDoraCount;
 	}
 
 	/// <summary>生牌山の残り枚数。</summary>
 	public int LiveWallCount => _liveWall.Count;
 
-	/// <summary>
-	/// 初期ドラ表示牌（王牌から1枚）。カンによるドラ表示牌の追加（カンドラ）は今回のスコープ外。
-	/// </summary>
+	/// <summary>初期ドラ表示牌（王牌から1枚）。カンドラを含む全てのドラ表示牌は<see cref="DoraIndicators"/>を使う。</summary>
 	public Tile DoraIndicator => _deadWall[0];
 
 	/// <summary>
 	/// 裏ドラ表示牌（王牌から1枚。リーチして和了した場合のみ<see cref="DoraCalculator"/>で使う）。
-	/// 実際の牌山の物理的な並び位置を厳密に再現するものではない簡略化として、<see cref="DoraIndicator"/>と
-	/// 同じくカン成立時の<see cref="DrawReplacement"/>による補充対象にならない位置（deadWall[1]）を用いる。
+	/// カン裏ドラを含む全ての裏ドラ表示牌は<see cref="UraDoraIndicators"/>を使う。
 	/// </summary>
 	public Tile UraDoraIndicator => _deadWall[1];
+
+	/// <summary>
+	/// 表ドラ表示牌の一覧（初期ドラ+公開済みカンドラ）。<see cref="DrawReplacement"/>による補充対象に
+	/// ならない安定した位置（deadWall[0,2,4,6,8]）から、カン成立回数（最大4）に応じて取り出す。
+	/// </summary>
+	public IReadOnlyList<Tile> DoraIndicators =>
+		Enumerable.Range(0, 1 + _revealedKanDoraCount).Select(i => _deadWall[i * 2]).ToList();
+
+	/// <summary>
+	/// 裏ドラ表示牌の一覧（初期裏ドラ+公開済みカン裏ドラ）。<see cref="DoraIndicators"/>と対になる
+	/// 位置（deadWall[1,3,5,7,9]）から、カン成立回数（最大4）に応じて取り出す。
+	/// </summary>
+	public IReadOnlyList<Tile> UraDoraIndicators =>
+		Enumerable.Range(0, 1 + _revealedKanDoraCount).Select(i => _deadWall[(i * 2) + 1]).ToList();
 
 	/// <summary>
 	/// 136枚をシャッフルし、王牌14枚を分離した牌山を生成する。
@@ -53,11 +68,12 @@ public sealed class Wall
 	}
 
 	/// <summary>この牌山の独立した複製を返す（複製後は互いのDraw()/DrawReplacement()が影響し合わない）。</summary>
-	public Wall Clone() => new(new List<Tile>(_liveWall), new List<Tile>(_deadWall));
+	public Wall Clone() => new(new List<Tile>(_liveWall), new List<Tile>(_deadWall), _revealedKanDoraCount);
 
 	/// <summary>
 	/// カン成立時に王牌から嶺上牌を1枚引く。王牌を14枚に保つため、生牌山の末尾から1枚を王牌に補充する
-	/// （ドラ表示牌の位置＝deadWall[0]は補充対象にしない）。
+	/// （ドラ表示牌の位置＝deadWall[0,2,4,6,8]・裏ドラ表示牌の位置＝deadWall[1,3,5,7,9]は補充対象にしない）。
+	/// あわせて新しいカンドラを1つ公開する（最大4つまで。<see cref="DoraIndicators"/>参照）。
 	/// </summary>
 	/// <exception cref="InvalidOperationException">生牌山が0枚のときに呼び出した場合。</exception>
 	public Tile DrawReplacement()
@@ -72,6 +88,11 @@ public sealed class Wall
 
 		_deadWall.Add(_liveWall[^1]);
 		_liveWall.RemoveAt(_liveWall.Count - 1);
+
+		if (_revealedKanDoraCount < MaxKanDoraCount)
+		{
+			_revealedKanDoraCount++;
+		}
 
 		return rinshanTile;
 	}

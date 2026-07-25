@@ -696,10 +696,10 @@ public sealed class MahjongEngine
 	/// </summary>
 	private int CalculateDoraHan(IReadOnlyList<Tile> tiles, IReadOnlyList<Meld> melds, bool isRiichi)
 	{
-		var doraIndicators = new List<Tile> { _wall.DoraIndicator };
+		var doraIndicators = new List<Tile>(_wall.DoraIndicators);
 		if (isRiichi)
 		{
-			doraIndicators.Add(_wall.UraDoraIndicator);
+			doraIndicators.AddRange(_wall.UraDoraIndicators);
 		}
 
 		return DoraCalculator.CountDora(tiles, melds, doraIndicators) + DoraCalculator.CountAkaDora(tiles, melds);

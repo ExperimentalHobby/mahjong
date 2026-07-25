@@ -209,4 +209,77 @@ public class WallTests
 		Assert.Equal(doraIndicatorBefore, clone.DoraIndicator);
 		Assert.Equal(liveWallCountBefore, clone.LiveWallCount);
 	}
+
+	/// <summary>パス条件: カン未成立の場合、DoraIndicators が基本ドラ1枚のみを含むこと。</summary>
+	[Fact]
+	public void DoraIndicators_NoKanCalled_ContainsOnlyBaseDoraIndicator()
+	{
+		var wall = Wall.CreateShuffled(new Random(1));
+
+		Assert.Equal([wall.DoraIndicator], wall.DoraIndicators);
+	}
+
+	/// <summary>パス条件: DrawReplacement() を1回呼ぶと、DoraIndicators が2枚（基本+カンドラ1）になること。</summary>
+	[Fact]
+	public void DoraIndicators_OneDrawReplacement_ContainsTwoIndicators()
+	{
+		var wall = Wall.CreateShuffled(new Random(1));
+
+		wall.DrawReplacement();
+
+		Assert.Equal(2, wall.DoraIndicators.Count);
+	}
+
+	/// <summary>パス条件: DrawReplacement() を4回呼ぶと、DoraIndicators が5枚（基本+カンドラ4、上限）になること。</summary>
+	[Fact]
+	public void DoraIndicators_FourDrawReplacements_ContainsFiveIndicators()
+	{
+		var wall = Wall.CreateShuffled(new Random(1));
+
+		for (var i = 0; i < 4; i++)
+		{
+			wall.DrawReplacement();
+		}
+
+		Assert.Equal(5, wall.DoraIndicators.Count);
+	}
+
+	/// <summary>パス条件: DrawReplacement() を5回呼んでも、DoraIndicators は5枚のまま増えないこと（上限4）。</summary>
+	[Fact]
+	public void DoraIndicators_FiveDrawReplacements_StaysAtFiveIndicators()
+	{
+		var wall = Wall.CreateShuffled(new Random(1));
+
+		for (var i = 0; i < 5; i++)
+		{
+			wall.DrawReplacement();
+		}
+
+		Assert.Equal(5, wall.DoraIndicators.Count);
+	}
+
+	/// <summary>パス条件: DrawReplacement() を2回呼ぶと、UraDoraIndicators が3枚（基本+カン裏ドラ2）になること。</summary>
+	[Fact]
+	public void UraDoraIndicators_TwoDrawReplacements_ContainsThreeIndicators()
+	{
+		var wall = Wall.CreateShuffled(new Random(1));
+
+		wall.DrawReplacement();
+		wall.DrawReplacement();
+
+		Assert.Equal(3, wall.UraDoraIndicators.Count);
+	}
+
+	/// <summary>パス条件: Clone() 後も、公開済みカンドラ数（DoraIndicators の枚数）が複製先に引き継がれること。</summary>
+	[Fact]
+	public void Clone_PreservesRevealedKanDoraCount()
+	{
+		var wall = Wall.CreateShuffled(new Random(1));
+		wall.DrawReplacement();
+		wall.DrawReplacement();
+
+		var clone = wall.Clone();
+
+		Assert.Equal(3, clone.DoraIndicators.Count);
+	}
 }
