@@ -4266,6 +4266,338 @@ public class MahjongEngineTests
 		Assert.True(engine.IsMidHandDraw);
 	}
 
+	/// <summary>パス条件: 打牌すると聴牌を維持する牌がある場合、CanRiichi() が true を返すこと。</summary>
+	[Fact]
+	public void CanRiichi_DiscardLeavesTenpai_ReturnsTrue()
+	{
+		var eastHand = CreateTenpaiHandReadyToRiichi();
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = eastHand,
+			[Seat.South] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(Wall.CreateShuffled(new Random(1)), hands, Seat.East, lastDiscard: null);
+
+		Assert.True(engine.CanRiichi());
+	}
+
+	/// <summary>パス条件: 現在の手番の手牌が和了形の場合、CanTsumo() が true を返すこと。</summary>
+	[Fact]
+	public void CanTsumo_HandIsComplete_ReturnsTrue()
+	{
+		List<Tile> startingTiles =
+		[
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1),
+			new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 2),
+			new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 3),
+			new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1),
+			new Tile(TileSuit.Man, 9),
+		];
+		var eastHand = new Hand(startingTiles);
+		eastHand.Draw(new Tile(TileSuit.Man, 9));
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = eastHand,
+			[Seat.South] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(Wall.CreateShuffled(new Random(1)), hands, Seat.East, lastDiscard: null);
+
+		Assert.True(engine.CanTsumo());
+	}
+
+	/// <summary>パス条件: 現在の手番の手牌が和了形でない場合、CanTsumo() が false を返すこと。</summary>
+	[Fact]
+	public void CanTsumo_HandIsNotComplete_ReturnsFalse()
+	{
+		var eastHand = new Hand(CreateThirteenFillerTiles());
+		eastHand.Draw(new Tile(TileSuit.Sou, 9));
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = eastHand,
+			[Seat.South] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(Wall.CreateShuffled(new Random(1)), hands, Seat.East, lastDiscard: null);
+
+		Assert.False(engine.CanTsumo());
+	}
+
+	/// <summary>パス条件: 現在の手番が暗槓可能な牌を持つ場合、CanClosedKan() が true を返すこと。</summary>
+	[Fact]
+	public void CanClosedKan_HasFourOfKind_ReturnsTrue()
+	{
+		var ankanTile = new Tile(TileSuit.Sou, 1);
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = CreateHandReadyToAnkan(ankanTile),
+			[Seat.South] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(Wall.CreateShuffled(new Random(1)), hands, Seat.East, lastDiscard: null);
+
+		Assert.True(engine.CanClosedKan());
+	}
+
+	/// <summary>パス条件: 現在の手番が加槓可能な牌を持つ場合、CanAddedKan() が true を返すこと。</summary>
+	[Fact]
+	public void CanAddedKan_HasMatchingPonTile_ReturnsTrue()
+	{
+		var ponTile = new Tile(TileSuit.Pin, 1);
+		List<Tile> startingTiles =
+		[
+			ponTile, ponTile,
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3),
+			new Tile(TileSuit.Man, 4), new Tile(TileSuit.Man, 5), new Tile(TileSuit.Man, 6),
+			new Tile(TileSuit.Man, 7), new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 9),
+			new Tile(TileSuit.Pin, 3), new Tile(TileSuit.Pin, 4),
+		];
+		var eastHand = new Hand(startingTiles);
+		eastHand.Pon(ponTile, ponTile, ponTile);
+		eastHand.Discard(new Tile(TileSuit.Pin, 4));
+		eastHand.Draw(ponTile);
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = eastHand,
+			[Seat.South] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(Wall.CreateShuffled(new Random(1)), hands, Seat.East, lastDiscard: null);
+
+		Assert.True(engine.CanAddedKan());
+	}
+
+	/// <summary>パス条件: 第一巡・鳴きなしで幺九牌が9種類以上の場合、CanKyuushuKyuuhai() が true を返すこと。</summary>
+	[Fact]
+	public void CanKyuushuKyuuhai_NineOrMoreYaochuuKinds_ReturnsTrue()
+	{
+		List<Tile> tiles =
+		[
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 9),
+			new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 9),
+			new Tile(TileSuit.Sou, 1), new Tile(TileSuit.Sou, 9),
+			new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 2), new Tile(TileSuit.Honor, 3),
+			new Tile(TileSuit.Honor, 4), new Tile(TileSuit.Honor, 5), new Tile(TileSuit.Honor, 6),
+			new Tile(TileSuit.Honor, 7),
+		];
+		var eastHand = new Hand(tiles);
+		eastHand.Draw(new Tile(TileSuit.Man, 5));
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = eastHand,
+			[Seat.South] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(Wall.CreateShuffled(new Random(1)), hands, Seat.East, lastDiscard: null);
+
+		Assert.True(engine.CanKyuushuKyuuhai());
+	}
+
+	/// <summary>パス条件: 幺九牌が9種類未満の場合、CanKyuushuKyuuhai() が false を返すこと。</summary>
+	[Fact]
+	public void CanKyuushuKyuuhai_FewerThanNineYaochuuKinds_ReturnsFalse()
+	{
+		var eastHand = new Hand(CreateThirteenFillerTiles());
+		eastHand.Draw(new Tile(TileSuit.Man, 5));
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = eastHand,
+			[Seat.South] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(Wall.CreateShuffled(new Random(1)), hands, Seat.East, lastDiscard: null);
+
+		Assert.False(engine.CanKyuushuKyuuhai());
+	}
+
+	/// <summary>パス条件: callerが直前の捨て牌と同じ種類を2枚持つ場合、CanPon(caller) が true を返すこと。</summary>
+	[Fact]
+	public void CanPon_CallerHasTwoMatchingTiles_ReturnsTrue()
+	{
+		var discardedTile = new Tile(TileSuit.Pin, 9);
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = new Hand(
+			[
+				discardedTile, discardedTile,
+				new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3),
+				new Tile(TileSuit.Man, 4), new Tile(TileSuit.Man, 5), new Tile(TileSuit.Man, 6),
+				new Tile(TileSuit.Man, 7), new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 9),
+				new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 2),
+			]),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(
+			Wall.CreateShuffled(new Random(1)), hands, Seat.South, (discardedTile, Seat.East));
+
+		Assert.True(engine.CanPon(Seat.South));
+	}
+
+	/// <summary>パス条件: 直前の捨て牌が無い場合、CanPon(caller) が false を返すこと（例外にならないこと）。</summary>
+	[Fact]
+	public void CanPon_WithoutLastDiscard_ReturnsFalse()
+	{
+		var engine = MahjongEngine.Start(new Random(1));
+		engine.DrawForCurrentPlayer();
+
+		Assert.False(engine.CanPon(Seat.South));
+	}
+
+	/// <summary>パス条件: 自分自身の捨て牌の場合、CanPon(caller) が false を返すこと。</summary>
+	[Fact]
+	public void CanPon_ForSelfDiscard_ReturnsFalse()
+	{
+		var discardedTile = new Tile(TileSuit.Pin, 9);
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(
+			[
+				discardedTile, discardedTile,
+				new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3),
+				new Tile(TileSuit.Man, 4), new Tile(TileSuit.Man, 5), new Tile(TileSuit.Man, 6),
+				new Tile(TileSuit.Man, 7), new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 9),
+				new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 2),
+			]),
+			[Seat.South] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(
+			Wall.CreateShuffled(new Random(1)), hands, Seat.South, (discardedTile, Seat.East));
+
+		Assert.False(engine.CanPon(Seat.East));
+	}
+
+	/// <summary>パス条件: 上家の捨て牌に対し、有効な順子の組み合わせがある場合、CanChi(caller) が true を返すこと。</summary>
+	[Fact]
+	public void CanChi_ValidSequenceExists_ReturnsTrue()
+	{
+		var discardedTile = new Tile(TileSuit.Sou, 1);
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = new Hand(
+			[
+				new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 3),
+				new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3),
+				new Tile(TileSuit.Man, 4), new Tile(TileSuit.Man, 5), new Tile(TileSuit.Man, 6),
+				new Tile(TileSuit.Man, 7), new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 9),
+				new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 2),
+			]),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(
+			Wall.CreateShuffled(new Random(1)), hands, Seat.South, (discardedTile, Seat.East));
+
+		Assert.True(engine.CanChi(Seat.South));
+	}
+
+	/// <summary>パス条件: 上家（打牌者の下家）以外の場合、CanChi(caller) が false を返すこと。</summary>
+	[Fact]
+	public void CanChi_NotNextSeat_ReturnsFalse()
+	{
+		var discardedTile = new Tile(TileSuit.Sou, 1);
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.West] = new Hand(
+			[
+				new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 3),
+				new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3),
+				new Tile(TileSuit.Man, 4), new Tile(TileSuit.Man, 5), new Tile(TileSuit.Man, 6),
+				new Tile(TileSuit.Man, 7), new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 9),
+				new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 2),
+			]),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(
+			Wall.CreateShuffled(new Random(1)), hands, Seat.South, (discardedTile, Seat.East));
+
+		Assert.False(engine.CanChi(Seat.West));
+	}
+
+	/// <summary>パス条件: callerが直前の捨て牌と同じ種類を3枚持つ場合、CanOpenKan(caller) が true を返すこと。</summary>
+	[Fact]
+	public void CanOpenKan_CallerHasThreeMatchingTiles_ReturnsTrue()
+	{
+		var discardedTile = new Tile(TileSuit.Pin, 1);
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = new Hand(
+			[
+				discardedTile, discardedTile, discardedTile,
+				new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3),
+				new Tile(TileSuit.Man, 4), new Tile(TileSuit.Man, 5), new Tile(TileSuit.Man, 6),
+				new Tile(TileSuit.Man, 7), new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 9),
+				new Tile(TileSuit.Pin, 2),
+			]),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(
+			Wall.CreateShuffled(new Random(1)), hands, Seat.South, (discardedTile, Seat.East));
+
+		Assert.True(engine.CanOpenKan(Seat.South));
+	}
+
+	/// <summary>パス条件: 捨て牌を加えると和了形になり、フリテンでない場合、CanRon(caller) が true を返すこと。</summary>
+	[Fact]
+	public void CanRon_HandCompletesAndNotFuriten_ReturnsTrue()
+	{
+		var discardedTile = new Tile(TileSuit.Man, 9);
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = new Hand(
+			[
+				new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1),
+				new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 2),
+				new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 3),
+				new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1),
+				new Tile(TileSuit.Man, 9),
+			]),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(
+			Wall.CreateShuffled(new Random(1)), hands, Seat.South, (discardedTile, Seat.East));
+
+		Assert.True(engine.CanRon(Seat.South));
+	}
+
+	/// <summary>パス条件: フリテンの場合、CanRon(caller) が false を返すこと。</summary>
+	[Fact]
+	public void CanRon_DiscardFuriten_ReturnsFalse()
+	{
+		var southHand = new Hand(CreateRyanmenTenpaiTiles());
+		southHand.Draw(new Tile(TileSuit.Man, 3));
+		southHand.Discard(new Tile(TileSuit.Man, 3));
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = southHand,
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(
+			Wall.CreateShuffled(new Random(1)), hands, Seat.South, (new Tile(TileSuit.Man, 6), Seat.East));
+
+		Assert.False(engine.CanRon(Seat.South));
+	}
+
 	private static Hand CreateHandReadyToDiscardTile(Tile tileToDiscard)
 	{
 		List<Tile> startingTiles =

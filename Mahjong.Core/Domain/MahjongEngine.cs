@@ -185,6 +185,18 @@ public sealed class MahjongEngine
 	/// <summary>座席ごとの手牌。</summary>
 	public IReadOnlyDictionary<Seat, Hand> Hands => _hands;
 
+	/// <summary>現在の手番のプレイヤーがリーチを宣言できるかどうか（例外は投げない）。</summary>
+	public bool CanRiichi() => _hands[CurrentTurn].GetRiichiCandidates().Count > 0;
+
+	/// <summary>現在の手番のプレイヤーがツモ和了を宣言できるかどうか（例外は投げない）。</summary>
+	public bool CanTsumo() => _hands[CurrentTurn].HasPendingTile && _hands[CurrentTurn].IsComplete();
+
+	/// <summary>現在の手番のプレイヤーが暗槓を宣言できるかどうか（例外は投げない）。</summary>
+	public bool CanClosedKan() => _hands[CurrentTurn].GetClosedKanCandidates().Count > 0;
+
+	/// <summary>現在の手番のプレイヤーが加槓を宣言できるかどうか（例外は投げない）。</summary>
+	public bool CanAddedKan() => _hands[CurrentTurn].GetAddedKanCandidates().Count > 0;
+
 	/// <summary>
 	/// 牌山をシャッフルし、各座席に配牌して<paramref name="dealerSeat"/>（既定は東家）の手番から対局を開始する。
 	/// <paramref name="roundWind"/>・<paramref name="honbaCount"/>・<paramref name="riichiStickPot"/>・
@@ -333,6 +345,10 @@ public sealed class MahjongEngine
 		_temporarilyFuritenSeats.Contains(seat) ||
 		_hands[seat].IsDiscardFuriten;
 
+	/// <summary>現在の手番のプレイヤーが九種九牌を宣言できるかどうか（例外は投げない）。</summary>
+	public bool CanKyuushuKyuuhai() =>
+		!_hasAnyCallOccurred && _hands[CurrentTurn].Discards.Count == 0 && CountYaochuuKinds(CurrentTurn) >= 9;
+
 	/// <summary>
 	/// 現在の手番のプレイヤーが九種九牌を宣言する。第一巡・鳴きなしの自分の打牌前で、
 	/// 手牌（老頭牌・字牌）の種類が9種類以上ある場合のみ成立する。
@@ -347,11 +363,7 @@ public sealed class MahjongEngine
 			throw new InvalidOperationException("九種九牌は第一巡・鳴きなしの自分の打牌前でのみ宣言できます。");
 		}
 
-		var yaochuuKindCount = _hands[CurrentTurn].ConcealedTiles
-			.Where(tile => tile.Suit == TileSuit.Honor || tile.Rank == 1 || tile.Rank == 9)
-			.Select(tile => (tile.Suit, tile.Rank))
-			.Distinct()
-			.Count();
+		var yaochuuKindCount = CountYaochuuKinds(CurrentTurn);
 		if (yaochuuKindCount < 9)
 		{
 			throw new InvalidOperationException($"老頭牌・字牌が9種類未満のため九種九牌を宣言できません(実際: {yaochuuKindCount}種類)。");
@@ -359,6 +371,76 @@ public sealed class MahjongEngine
 
 		IsKyuushuKyuuhaiDraw = true;
 	}
+
+	/// <summary><paramref name="seat"/>の手牌に含まれる幺九牌（老頭牌・字牌）の種類数を返す（九種九牌の判定に使う）。</summary>
+	private int CountYaochuuKinds(Seat seat) => _hands[seat].ConcealedTiles
+		.Where(tile => tile.Suit == TileSuit.Honor || tile.Rank == 1 || tile.Rank == 9)
+		.Select(tile => (tile.Suit, tile.Rank))
+		.Distinct()
+		.Count();
+
+	/// <summary>直前の捨て牌に対して<paramref name="caller"/>がポンを宣言できるかどうか（例外は投げない）。</summary>
+	public bool CanPon(Seat caller)
+	{
+		if (LastDiscard is not { } lastDiscard || _isChankanTile || caller == lastDiscard.Discarder)
+		{
+			return false;
+		}
+
+		return CountMatchingConcealedTiles(caller, lastDiscard.Tile) >= 2;
+	}
+
+	/// <summary>直前の捨て牌に対して<paramref name="caller"/>がチーを宣言できるかどうか（例外は投げない）。</summary>
+	public bool CanChi(Seat caller)
+	{
+		if (LastDiscard is not { } lastDiscard || _isChankanTile || caller != NextSeat(lastDiscard.Discarder))
+		{
+			return false;
+		}
+
+		var tile = lastDiscard.Tile;
+		if (tile.Suit == TileSuit.Honor)
+		{
+			return false;
+		}
+
+		var concealedRanks = _hands[caller].ConcealedTiles
+			.Where(concealed => concealed.Suit == tile.Suit)
+			.Select(concealed => concealed.Rank)
+			.ToList();
+		bool HasRank(int rank) => concealedRanks.Contains(rank);
+
+		var lowSequence = tile.Rank >= 3 && HasRank(tile.Rank - 2) && HasRank(tile.Rank - 1);
+		var midSequence = tile.Rank is >= 2 and <= 8 && HasRank(tile.Rank - 1) && HasRank(tile.Rank + 1);
+		var highSequence = tile.Rank <= 7 && HasRank(tile.Rank + 1) && HasRank(tile.Rank + 2);
+		return lowSequence || midSequence || highSequence;
+	}
+
+	/// <summary>直前の捨て牌に対して<paramref name="caller"/>が大明槓を宣言できるかどうか（例外は投げない）。</summary>
+	public bool CanOpenKan(Seat caller)
+	{
+		if (LastDiscard is not { } lastDiscard || _isChankanTile || caller == lastDiscard.Discarder)
+		{
+			return false;
+		}
+
+		return CountMatchingConcealedTiles(caller, lastDiscard.Tile) >= 3;
+	}
+
+	/// <summary>直前の捨て牌に対して<paramref name="caller"/>がロンを宣言できるかどうか（例外は投げない）。</summary>
+	public bool CanRon(Seat caller)
+	{
+		if (LastDiscard is not { } lastDiscard || caller == lastDiscard.Discarder)
+		{
+			return false;
+		}
+
+		return _hands[caller].CanWinOn(lastDiscard.Tile) && !IsFuriten(caller);
+	}
+
+	/// <summary><paramref name="seat"/>の手牌に含まれる、<paramref name="tile"/>と同じ種類（Suit/Rank）の枚数を返す。</summary>
+	private int CountMatchingConcealedTiles(Seat seat, Tile tile) =>
+		_hands[seat].ConcealedTiles.Count(concealed => concealed.Suit == tile.Suit && concealed.Rank == tile.Rank);
 
 	/// <summary>
 	/// 直前の捨て牌に対して<paramref name="caller"/>がポンを宣言する。
