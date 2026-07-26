@@ -3718,6 +3718,83 @@ public class MahjongEngineTests
 	}
 
 	/// <summary>
+	/// パス条件: 暗槓のみ（門前を崩さない）の状態でロン和了した場合、一気通貫が門前の翻数（2翻）で
+	/// 計算されること（暗槓は門前を崩さないため）。
+	/// </summary>
+	[Fact]
+	public void CallRon_AfterClosedKanOnly_AppliesMenzenHanToIttsuu()
+	{
+		List<Tile> eastStartingTiles =
+		[
+			new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 2),
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3),
+			new Tile(TileSuit.Man, 4), new Tile(TileSuit.Man, 5), new Tile(TileSuit.Man, 6),
+			new Tile(TileSuit.Man, 7), new Tile(TileSuit.Man, 8),
+			new Tile(TileSuit.Pin, 9),
+		];
+		var eastHand = new Hand(eastStartingTiles);
+		eastHand.Draw(new Tile(TileSuit.Pin, 9));
+		eastHand.ClosedKan(
+			new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 2));
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = eastHand,
+			[Seat.South] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var wall = new Wall(
+			liveWall: [new Tile(TileSuit.Honor, 2)], deadWall: [new Tile(TileSuit.Honor, 1)]);
+		var ronTile = new Tile(TileSuit.Man, 9);
+		var engine = new MahjongEngine(
+			wall, hands, Seat.South, (ronTile, Seat.South), hasAnyCallOccurred: true);
+
+		engine.CallRon(Seat.East);
+
+		Assert.Equal([Yaku.Ittsuu], engine.WinningYaku[Seat.East]);
+		Assert.Equal(2, engine.WinningHan[Seat.East]);
+	}
+
+	/// <summary>
+	/// パス条件: 暗槓のみ（門前を崩さない）の状態でツモ和了した場合、門前清自摸和が付き、
+	/// 一気通貫も門前の翻数（2翻）で計算されること（暗槓は門前を崩さないため）。
+	/// </summary>
+	[Fact]
+	public void CallTsumo_AfterClosedKanOnly_AppliesMenzenHanToIttsuu()
+	{
+		List<Tile> eastStartingTiles =
+		[
+			new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 2),
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3),
+			new Tile(TileSuit.Man, 4), new Tile(TileSuit.Man, 5), new Tile(TileSuit.Man, 6),
+			new Tile(TileSuit.Man, 7), new Tile(TileSuit.Man, 8),
+			new Tile(TileSuit.Pin, 9),
+		];
+		var eastHand = new Hand(eastStartingTiles);
+		eastHand.Draw(new Tile(TileSuit.Pin, 9));
+		eastHand.ClosedKan(
+			new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 2));
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = eastHand,
+			[Seat.South] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var wall = new Wall(
+			liveWall: [new Tile(TileSuit.Honor, 2), new Tile(TileSuit.Man, 9)],
+			deadWall: [new Tile(TileSuit.Honor, 1)]);
+		var engine = new MahjongEngine(wall, hands, Seat.East, lastDiscard: null, hasAnyCallOccurred: true);
+		engine.DrawForCurrentPlayer();
+
+		engine.CallTsumo();
+
+		Assert.Contains(Yaku.MenzenTsumo, engine.WinningYaku[Seat.East]);
+		Assert.Contains(Yaku.Ittsuu, engine.WinningYaku[Seat.East]);
+		Assert.Equal(3, engine.WinningHan[Seat.East]);
+	}
+
+	/// <summary>
 	/// パス条件: 聴牌1人・ノーテン3人の荒牌流局でSettleExhaustiveDraw()を呼ぶと、
 	/// 聴牌者が3000点、ノーテン者が1000点ずつ減ること。
 	/// </summary>

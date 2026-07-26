@@ -619,7 +619,7 @@ public sealed class MahjongEngine
 			if (!HanCalculator.IsYakuman(yaku))
 			{
 				var hypotheticalTiles = new List<Tile>(_hands[caller].ConcealedTiles) { lastDiscard.Tile };
-				var han = HanCalculator.CalculateHan(yaku, _hands[caller].Melds.Count == 0) +
+				var han = HanCalculator.CalculateHan(yaku, _hands[caller].IsMenzen) +
 					CalculateDoraHan(hypotheticalTiles, _hands[caller].Melds, _hands[caller].IsRiichi);
 
 				var fu = FuCalculator.CalculateFu(
@@ -810,7 +810,7 @@ public sealed class MahjongEngine
 		var winningPoints = new Dictionary<Seat, int>();
 		if (!HanCalculator.IsYakuman(yaku))
 		{
-			var han = HanCalculator.CalculateHan(yaku, _hands[CurrentTurn].Melds.Count == 0) +
+			var han = HanCalculator.CalculateHan(yaku, _hands[CurrentTurn].IsMenzen) +
 				CalculateDoraHan(_hands[CurrentTurn].ConcealedTiles, _hands[CurrentTurn].Melds, _hands[CurrentTurn].IsRiichi);
 			var fu = FuCalculator.CalculateFu(
 				_hands[CurrentTurn].ConcealedTiles, _hands[CurrentTurn].Melds, yaku, CurrentTurn, RoundWind, ronTile: null);

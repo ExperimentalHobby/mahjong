@@ -8,6 +8,12 @@ public static class YakuChecker
 {
 	private const int KindCount = 34;
 
+	/// <summary>
+	/// 門前（メンゼン）かどうかを判定する。副露が無い場合、または暗槓のみの場合に<c>true</c>。
+	/// 暗槓は門前を崩さないが、ポン・チー・大明槓・加槓は門前を崩す。
+	/// </summary>
+	private static bool IsMenzen(IReadOnlyList<Meld> melds) => melds.All(meld => meld.Type == MeldType.ClosedKan);
+
 	/// <summary>門前14枚の和了形に成立している役を判定する。</summary>
 	/// <exception cref="ArgumentException"><paramref name="tiles"/>が和了形でない場合（14枚でない場合を含む）。</exception>
 	public static IReadOnlyList<Yaku> DetermineYaku(IReadOnlyList<Tile> tiles) => DetermineYaku(tiles, melds: []);
@@ -113,7 +119,7 @@ public static class YakuChecker
 			return yaku;
 		}
 
-		if (ronTile is null && melds.Count == 0)
+		if (ronTile is null && IsMenzen(melds))
 		{
 			yaku.Add(Yaku.MenzenTsumo);
 		}
@@ -417,7 +423,7 @@ public static class YakuChecker
 
 				hasToitoitsu |= Array.TrueForAll(decomposition, set => set.IsTriplet);
 
-				if (melds.Count == 0)
+				if (IsMenzen(melds))
 				{
 					var duplicateSequenceGroups = CountDuplicateSequenceGroups(decomposition);
 					hasIipeikou |= duplicateSequenceGroups == 1;

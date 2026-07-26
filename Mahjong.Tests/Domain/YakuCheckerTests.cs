@@ -580,6 +580,32 @@ public class YakuCheckerTests
 		Assert.DoesNotContain(Yaku.Ryanpeikou, yaku);
 	}
 
+	/// <summary>
+	/// パス条件: 暗槓のみ（門前を崩さない）を含む手で、残りの門前部分に同一順子の重複があれば
+	/// Yaku.Iipeikou が含まれること。
+	/// </summary>
+	[Fact]
+	public void DetermineYaku_WithClosedKanAndDuplicateSequence_ContainsIipeikou()
+	{
+		Tile[] concealedTiles =
+		[
+			new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3), new Tile(TileSuit.Man, 4),
+			new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3), new Tile(TileSuit.Man, 4),
+			new Tile(TileSuit.Sou, 1), new Tile(TileSuit.Sou, 1), new Tile(TileSuit.Sou, 1),
+			new Tile(TileSuit.Pin, 9), new Tile(TileSuit.Pin, 9),
+		];
+		Meld[] melds =
+		[
+			new Meld(
+				MeldType.ClosedKan,
+				[new Tile(TileSuit.Pin, 5), new Tile(TileSuit.Pin, 5), new Tile(TileSuit.Pin, 5), new Tile(TileSuit.Pin, 5)]),
+		];
+
+		var yaku = YakuChecker.DetermineYaku(concealedTiles, melds);
+
+		Assert.Contains(Yaku.Iipeikou, yaku);
+	}
+
 	/// <summary>パス条件: 自風と一致する字牌の刻子を含む和了形を渡すと Yaku.Jikaze が含まれること。</summary>
 	[Fact]
 	public void DetermineYaku_SeatWindTriplet_ContainsJikaze()
@@ -939,6 +965,31 @@ public class YakuCheckerTests
 		var yaku = YakuChecker.DetermineYaku(concealedTiles, melds, seatWind: Seat.South, roundWind: Seat.South, ronTile: null);
 
 		Assert.DoesNotContain(Yaku.MenzenTsumo, yaku);
+	}
+
+	/// <summary>
+	/// パス条件: 暗槓のみ（門前を崩さない）でツモ和了した場合、Yaku.MenzenTsumo が含まれること。
+	/// </summary>
+	[Fact]
+	public void DetermineYaku_WithClosedKanTsumo_ContainsMenzenTsumo()
+	{
+		Tile[] concealedTiles =
+		[
+			new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3), new Tile(TileSuit.Man, 4),
+			new Tile(TileSuit.Pin, 3), new Tile(TileSuit.Pin, 4), new Tile(TileSuit.Pin, 5),
+			new Tile(TileSuit.Sou, 5), new Tile(TileSuit.Sou, 6), new Tile(TileSuit.Sou, 7),
+			new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 2),
+		];
+		Meld[] melds =
+		[
+			new Meld(
+				MeldType.ClosedKan,
+				[new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 8)]),
+		];
+
+		var yaku = YakuChecker.DetermineYaku(concealedTiles, melds, seatWind: Seat.South, roundWind: Seat.South, ronTile: null);
+
+		Assert.Contains(Yaku.MenzenTsumo, yaku);
 	}
 
 	/// <summary>

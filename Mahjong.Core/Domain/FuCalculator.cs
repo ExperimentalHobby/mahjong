@@ -14,6 +14,12 @@ public static class FuCalculator
 	private const int TsumoFuBonus = 2;
 	private const int FuRoundingUnit = 10;
 
+	/// <summary>
+	/// 門前（メンゼン）かどうかを判定する。副露が無い場合、または暗槓のみの場合に<c>true</c>。
+	/// 暗槓は門前を崩さないが、ポン・チー・大明槓・加槓は門前を崩す。
+	/// </summary>
+	private static bool IsMenzen(IReadOnlyList<Meld> melds) => melds.All(meld => meld.Type == MeldType.ClosedKan);
+
 	/// <summary>門前手の符を計算する。</summary>
 	/// <exception cref="ArgumentException">
 	/// <paramref name="yaku"/>に役満が含まれる場合、または<paramref name="tiles"/>が和了形でない場合。
@@ -49,7 +55,7 @@ public static class FuCalculator
 			return ChiitoitsuFu;
 		}
 
-		var isMenzen = melds.Count == 0;
+		var isMenzen = IsMenzen(melds);
 		var isTsumo = ronTile is null;
 
 		if (isTsumo && yaku.Contains(Yaku.Pinfu))
