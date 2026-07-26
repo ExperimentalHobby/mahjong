@@ -6,6 +6,23 @@ namespace Mahjong.Core.Domain;
 /// </summary>
 public static class ScoreCalculator
 {
+	private const int MangenBasePoints = 2000;
+	private const int HanemanBasePoints = 3000;
+	private const int BaimanBasePoints = 4000;
+	private const int SanbaimanBasePoints = 6000;
+	private const int KazoeYakumanBasePoints = 8000;
+	private const int YakumanBasePoints = 8000;
+
+	private const int DealerRonMultiplier = 6;
+	private const int NonDealerRonMultiplier = 4;
+	private const int DealerTsumoMultiplierFromEach = 2;
+	private const int NonDealerTsumoMultiplierFromDealer = 2;
+	private const int NonDealerTsumoMultiplierFromNonDealer = 1;
+
+	private const int HonbaRonBonus = 300;
+	private const int HonbaTsumoBonusPerSeat = 100;
+	private const int PointsRoundingUnit = 100;
+
 	/// <summary>
 	/// 翻数・符から基本点を計算する。5翻以上は符に関わらず固定表（満貫2000／跳満3000／倍満4000／
 	/// 三倍満6000／数え役満8000）を用い、1〜4翻は<c>fu * 2^(2+han)</c>で計算した上で
@@ -15,31 +32,31 @@ public static class ScoreCalculator
 	{
 		if (han >= 13)
 		{
-			return 8000;
+			return KazoeYakumanBasePoints;
 		}
 
 		if (han >= 11)
 		{
-			return 6000;
+			return SanbaimanBasePoints;
 		}
 
 		if (han >= 8)
 		{
-			return 4000;
+			return BaimanBasePoints;
 		}
 
 		if (han >= 6)
 		{
-			return 3000;
+			return HanemanBasePoints;
 		}
 
 		if (han == 5)
 		{
-			return 2000;
+			return MangenBasePoints;
 		}
 
 		var basePoints = fu * (1 << (2 + han));
-		return Math.Min(basePoints, 2000);
+		return Math.Min(basePoints, MangenBasePoints);
 	}
 
 	/// <summary>
@@ -54,12 +71,12 @@ public static class ScoreCalculator
 	/// 複合役満は個数分積み上げる）。倍率・積み棒加算は<see cref="CalculateRonPoints"/>と同じ。
 	/// </summary>
 	public static int CalculateYakumanRonPoints(int yakumanCount, bool isDealer, int honbaCount = 0) =>
-		CalculateRonPointsFromBasePoints(yakumanCount * 8000, isDealer, honbaCount);
+		CalculateRonPointsFromBasePoints(yakumanCount * YakumanBasePoints, isDealer, honbaCount);
 
 	private static int CalculateRonPointsFromBasePoints(int basePoints, bool isDealer, int honbaCount)
 	{
-		var multiplier = isDealer ? 6 : 4;
-		return RoundUpToHundred(basePoints * multiplier) + (300 * honbaCount);
+		var multiplier = isDealer ? DealerRonMultiplier : NonDealerRonMultiplier;
+		return RoundUpToHundred(basePoints * multiplier) + (HonbaRonBonus * honbaCount);
 	}
 
 	/// <summary>
@@ -75,12 +92,14 @@ public static class ScoreCalculator
 	/// 基準とする。複合役満は個数分積み上げる）。倍率・積み棒加算は<see cref="CalculateNonDealerTsumoPoints"/>と同じ。
 	/// </summary>
 	public static (int FromDealer, int FromNonDealer) CalculateYakumanNonDealerTsumoPoints(int yakumanCount, int honbaCount = 0) =>
-		CalculateNonDealerTsumoPointsFromBasePoints(yakumanCount * 8000, honbaCount);
+		CalculateNonDealerTsumoPointsFromBasePoints(yakumanCount * YakumanBasePoints, honbaCount);
 
 	private static (int FromDealer, int FromNonDealer) CalculateNonDealerTsumoPointsFromBasePoints(int basePoints, int honbaCount)
 	{
-		var honbaBonus = 100 * honbaCount;
-		return (RoundUpToHundred(basePoints * 2) + honbaBonus, RoundUpToHundred(basePoints * 1) + honbaBonus);
+		var honbaBonus = HonbaTsumoBonusPerSeat * honbaCount;
+		return (
+			RoundUpToHundred(basePoints * NonDealerTsumoMultiplierFromDealer) + honbaBonus,
+			RoundUpToHundred(basePoints * NonDealerTsumoMultiplierFromNonDealer) + honbaBonus);
 	}
 
 	/// <summary>
@@ -96,10 +115,10 @@ public static class ScoreCalculator
 	/// 倍率・積み棒加算は<see cref="CalculateDealerTsumoPointsFromEach"/>と同じ。
 	/// </summary>
 	public static int CalculateYakumanDealerTsumoPointsFromEach(int yakumanCount, int honbaCount = 0) =>
-		CalculateDealerTsumoPointsFromEachFromBasePoints(yakumanCount * 8000, honbaCount);
+		CalculateDealerTsumoPointsFromEachFromBasePoints(yakumanCount * YakumanBasePoints, honbaCount);
 
 	private static int CalculateDealerTsumoPointsFromEachFromBasePoints(int basePoints, int honbaCount) =>
-		RoundUpToHundred(basePoints * 2) + (100 * honbaCount);
+		RoundUpToHundred(basePoints * DealerTsumoMultiplierFromEach) + (HonbaTsumoBonusPerSeat * honbaCount);
 
 	/// <summary>
 	/// 荒牌流局時、聴牌者が<paramref name="tenpaiCount"/>人いる場合の1人あたりの授受額を計算する
@@ -116,5 +135,6 @@ public static class ScoreCalculator
 		_ => throw new ArgumentOutOfRangeException(nameof(tenpaiCount), tenpaiCount, "聴牌人数は0〜4の範囲で指定してください。"),
 	};
 
-	private static int RoundUpToHundred(int points) => (points + 99) / 100 * 100;
+	private static int RoundUpToHundred(int points) =>
+		(points + PointsRoundingUnit - 1) / PointsRoundingUnit * PointsRoundingUnit;
 }

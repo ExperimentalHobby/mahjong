@@ -17,6 +17,9 @@ public sealed class MahjongEngine
 	/// <summary>配給原点（対局開始時の持ち点）。<see cref="FinalScoreCalculator"/>のオカ計算でも再利用する。</summary>
 	internal const int StartingScore = 25000;
 
+	/// <summary>リーチ宣言時に供託へ積む点数。</summary>
+	private const int RiichiStickCost = 1000;
+
 	private readonly Wall _wall;
 	private readonly Dictionary<Seat, Hand> _hands;
 	private readonly Dictionary<Seat, int> _scores;
@@ -281,8 +284,8 @@ public sealed class MahjongEngine
 		_isChankanTile = false;
 		_ippatsuEligibleSeats.Add(discarder);
 		_temporarilyFuritenSeats.Remove(discarder);
-		_scores[discarder] -= 1000;
-		_riichiStickPot += 1000;
+		_scores[discarder] -= RiichiStickCost;
+		_riichiStickPot += RiichiStickCost;
 		CheckSuufonRenda(tile);
 		if (_hands.Values.All(hand => hand.IsRiichi))
 		{

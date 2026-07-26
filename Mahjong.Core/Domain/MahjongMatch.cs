@@ -12,6 +12,8 @@ namespace Mahjong.Core.Domain;
 /// </summary>
 public sealed class MahjongMatch
 {
+	private const int SeatsPerRound = 4;
+
 	private readonly Random _random;
 	private readonly MatchLength _matchLength;
 	private int _dealerCycleCount;
@@ -86,7 +88,7 @@ public sealed class MahjongMatch
 			nextDealerSeat = engine.DealerSeat;
 			nextRoundWind = engine.RoundWind;
 		}
-		else if (_dealerCycleCount == 3)
+		else if (_dealerCycleCount == SeatsPerRound - 1)
 		{
 			if (engine.RoundWind == Seat.East && _matchLength == MatchLength.Hanchan)
 			{
