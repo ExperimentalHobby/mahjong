@@ -1,4 +1,6 @@
 <Solution>
   <Project Path="Mahjong.Core/Mahjong.Core.csproj" />
   <Project Path="Mahjong.Tests/Mahjong.Tests.csproj" />
+  <Project Path="Mahjong.Wpf.Tests/Mahjong.Wpf.Tests.csproj" />
+  <Project Path="Mahjong.Wpf/Mahjong.Wpf.csproj" />
 </Solution>
