@@ -7,6 +7,12 @@ namespace Mahjong.Core.Domain;
 public static class FuCalculator
 {
 	private const int KindCount = 34;
+	private const int ChiitoitsuFu = 25;
+	private const int PinfuTsumoFu = 20;
+	private const int BaseFu = 20;
+	private const int MenzenRonFuBonus = 10;
+	private const int TsumoFuBonus = 2;
+	private const int FuRoundingUnit = 10;
 
 	/// <summary>門前手の符を計算する。</summary>
 	/// <exception cref="ArgumentException">
@@ -40,7 +46,7 @@ public static class FuCalculator
 
 		if (yaku.Contains(Yaku.Chiitoitsu))
 		{
-			return 25;
+			return ChiitoitsuFu;
 		}
 
 		var isMenzen = melds.Count == 0;
@@ -48,18 +54,18 @@ public static class FuCalculator
 
 		if (isTsumo && yaku.Contains(Yaku.Pinfu))
 		{
-			return 20;
+			return PinfuTsumoFu;
 		}
 
-		var fu = 20;
+		var fu = BaseFu;
 		if (isMenzen && !isTsumo)
 		{
-			fu += 10;
+			fu += MenzenRonFuBonus;
 		}
 
 		if (isTsumo)
 		{
-			fu += 2;
+			fu += TsumoFuBonus;
 		}
 
 		fu += CalculateBestSetAndPairFu(concealedTiles, melds, seatWind, roundWind, ronTile);
@@ -278,7 +284,7 @@ public static class FuCalculator
 	}
 
 	/// <summary>符を10の位に切り上げる。</summary>
-	private static int RoundUpToTen(int fu) => (fu + 9) / 10 * 10;
+	private static int RoundUpToTen(int fu) => (fu + FuRoundingUnit - 1) / FuRoundingUnit * FuRoundingUnit;
 
 	/// <summary>牌の種類（Suit/Rank、赤ドラは区別しない）を0-33のインデックスに変換する。</summary>
 	private static int ToIndex(Tile tile) => tile.Suit switch
