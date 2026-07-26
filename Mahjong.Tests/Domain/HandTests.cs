@@ -1469,6 +1469,100 @@ public class HandTests
 		Assert.Throws<InvalidOperationException>(() => hand.Riichi(new Tile(TileSuit.Man, 1)));
 	}
 
+	/// <summary>パス条件: 副露が無い場合、IsMenzen が true を返すこと。</summary>
+	[Fact]
+	public void IsMenzen_NoMelds_ReturnsTrue()
+	{
+		var hand = new Hand(CreateThirteenTiles());
+
+		Assert.True(hand.IsMenzen);
+	}
+
+	/// <summary>パス条件: 暗槓のみの場合、IsMenzen が true を返すこと（暗槓は門前を崩さないため）。</summary>
+	[Fact]
+	public void IsMenzen_ClosedKanOnly_ReturnsTrue()
+	{
+		List<Tile> startingTiles =
+		[
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1),
+			new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 3), new Tile(TileSuit.Pin, 4),
+			new Tile(TileSuit.Sou, 5), new Tile(TileSuit.Sou, 6), new Tile(TileSuit.Sou, 7),
+			new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1),
+			new Tile(TileSuit.Honor, 2),
+		];
+		var hand = new Hand(startingTiles);
+		hand.Draw(new Tile(TileSuit.Honor, 3));
+		hand.ClosedKan(
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1));
+
+		Assert.True(hand.IsMenzen);
+	}
+
+	/// <summary>パス条件: ポンがある場合、IsMenzen が false を返すこと。</summary>
+	[Fact]
+	public void IsMenzen_WithPon_ReturnsFalse()
+	{
+		List<Tile> startingTiles =
+		[
+			new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 1),
+			new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3), new Tile(TileSuit.Man, 4),
+			new Tile(TileSuit.Sou, 5), new Tile(TileSuit.Sou, 6), new Tile(TileSuit.Sou, 7),
+			new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1),
+			new Tile(TileSuit.Sou, 9), new Tile(TileSuit.Man, 9),
+		];
+		var hand = new Hand(startingTiles);
+		hand.Pon(new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 1));
+
+		Assert.False(hand.IsMenzen);
+	}
+
+	/// <summary>パス条件: 暗槓後でもリーチ宣言できること（暗槓は門前を崩さないため）。</summary>
+	[Fact]
+	public void Riichi_AfterClosedKan_Succeeds()
+	{
+		List<Tile> startingTiles =
+		[
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1),
+			new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 3), new Tile(TileSuit.Pin, 4),
+			new Tile(TileSuit.Sou, 5), new Tile(TileSuit.Sou, 6), new Tile(TileSuit.Sou, 7),
+			new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1),
+		];
+		var hand = new Hand(startingTiles);
+		hand.Draw(new Tile(TileSuit.Honor, 2));
+		hand.ClosedKan(
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1));
+		hand.Draw(new Tile(TileSuit.Sou, 1));
+
+		hand.Riichi(new Tile(TileSuit.Sou, 1));
+
+		Assert.True(hand.IsRiichi);
+	}
+
+	/// <summary>
+	/// パス条件: 暗槓後でも、打牌すると聴牌を維持する牌が GetRiichiCandidates() に含まれること
+	/// （暗槓は門前を崩さないため）。
+	/// </summary>
+	[Fact]
+	public void GetRiichiCandidates_AfterClosedKan_ContainsTile()
+	{
+		List<Tile> startingTiles =
+		[
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1),
+			new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 3), new Tile(TileSuit.Pin, 4),
+			new Tile(TileSuit.Sou, 5), new Tile(TileSuit.Sou, 6), new Tile(TileSuit.Sou, 7),
+			new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1), new Tile(TileSuit.Honor, 1),
+		];
+		var hand = new Hand(startingTiles);
+		hand.Draw(new Tile(TileSuit.Honor, 2));
+		hand.ClosedKan(
+			new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 1));
+		hand.Draw(new Tile(TileSuit.Sou, 1));
+
+		var candidates = hand.GetRiichiCandidates();
+
+		Assert.Contains(new Tile(TileSuit.Sou, 1), candidates);
+	}
+
 	/// <summary>パス条件: 打牌すると聴牌を維持する牌が GetRiichiCandidates() に含まれること。</summary>
 	[Fact]
 	public void GetRiichiCandidates_DiscardLeavesTenpai_ContainsTile()

@@ -52,6 +52,12 @@ public sealed class Hand
 	/// <summary>リーチを宣言しているかどうか。</summary>
 	public bool IsRiichi => _isRiichi;
 
+	/// <summary>
+	/// 門前（メンゼン）かどうか。副露が無い場合、または暗槓のみの場合に<c>true</c>。
+	/// 暗槓は門前を崩さないが、ポン・チー・大明槓・加槓は門前を崩す。
+	/// </summary>
+	public bool IsMenzen => _melds.All(meld => meld.Type == MeldType.ClosedKan);
+
 	/// <summary>ツモ済み・打牌待ち（手牌14枚）かどうか。</summary>
 	public bool HasPendingTile => _hasPendingTile;
 
@@ -109,9 +115,9 @@ public sealed class Hand
 			throw new InvalidOperationException("既にリーチ宣言済みです。");
 		}
 
-		if (_melds.Count > 0)
+		if (!IsMenzen)
 		{
-			throw new ArgumentException("リーチは門前（副露なし）でのみ宣言できます。");
+			throw new ArgumentException("リーチは門前（副露なし、または暗槓のみ）でのみ宣言できます。");
 		}
 
 		if (!_concealedTiles.Contains(tile))
@@ -121,7 +127,7 @@ public sealed class Hand
 
 		var remaining = new List<Tile>(_concealedTiles);
 		remaining.Remove(tile);
-		if (ShantenCalculator.CalculateShanten(remaining) != 0)
+		if (CalculateShantenAfterDiscard(remaining) != 0)
 		{
 			throw new ArgumentException("指定した牌を打牌しても聴牌になりません。", nameof(tile));
 		}
@@ -323,7 +329,7 @@ public sealed class Hand
 	/// </summary>
 	public IReadOnlyList<Tile> GetRiichiCandidates()
 	{
-		if (!_hasPendingTile || _isRiichi || _melds.Count > 0)
+		if (!_hasPendingTile || _isRiichi || !IsMenzen)
 		{
 			return [];
 		}
@@ -333,7 +339,7 @@ public sealed class Hand
 		{
 			var remaining = new List<Tile>(_concealedTiles);
 			remaining.Remove(tile);
-			if (ShantenCalculator.CalculateShanten(remaining) == 0)
+			if (CalculateShantenAfterDiscard(remaining) == 0)
 			{
 				candidates.Add(tile);
 			}
@@ -341,6 +347,17 @@ public sealed class Hand
 
 		return candidates;
 	}
+
+	/// <summary>
+	/// 打牌後（13枚相当）のシャンテン数を計算する。副露（暗槓）が無ければ標準形・七対子・国士無双のうち
+	/// 最小の値を、副露があれば標準形のみを判定する（<see cref="Riichi"/>・<see cref="GetRiichiCandidates"/>から
+	/// 利用。副露があると必要牌数が13枚ではなくなるため、<see cref="ShantenCalculator.CalculateShanten"/>は
+	/// そのまま使えない）。
+	/// </summary>
+	private int CalculateShantenAfterDiscard(IReadOnlyList<Tile> remaining) =>
+		_melds.Count == 0
+			? ShantenCalculator.CalculateShanten(remaining)
+			: ShantenCalculator.CalculateStandardFormShanten(remaining, _melds.Count);
 
 	/// <summary>
 	/// 暗槓可能な牌の種類の一覧を返す（手牌に同じ種類が4枚あるもの）。ツモ済みでなければ空。

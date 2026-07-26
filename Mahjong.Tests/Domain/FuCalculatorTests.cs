@@ -130,6 +130,33 @@ public class FuCalculatorTests
 	}
 
 	/// <summary>
+	/// パス条件: 暗槓のみ（門前を崩さない）でロン和了した場合、門前ロン符(+10)が適用されること
+	/// （基本符20+門前ロン符10+暗槓符16=46が切り上げられて50になること）。
+	/// </summary>
+	[Fact]
+	public void CalculateFu_WithClosedKanRon_IncludesMenzenRonBonus()
+	{
+		Tile[] concealedTiles =
+		[
+			new Tile(TileSuit.Pin, 3), new Tile(TileSuit.Pin, 4), new Tile(TileSuit.Pin, 5),
+			new Tile(TileSuit.Sou, 5), new Tile(TileSuit.Sou, 6), new Tile(TileSuit.Sou, 7),
+			new Tile(TileSuit.Man, 6), new Tile(TileSuit.Man, 7), new Tile(TileSuit.Man, 8),
+			new Tile(TileSuit.Pin, 9), new Tile(TileSuit.Pin, 9),
+		];
+		Meld[] melds =
+		[
+			new Meld(
+				MeldType.ClosedKan,
+				[new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 2)]),
+		];
+		var ronTile = new Tile(TileSuit.Man, 8);
+
+		var fu = FuCalculator.CalculateFu(concealedTiles, melds, [], Seat.East, Seat.East, ronTile);
+
+		Assert.Equal(50, fu);
+	}
+
+	/// <summary>
 	/// パス条件: 大明槓（明槓）は基本符20+ツモ符2+明槓符8=30が切り上げられて30になり、暗槓より低いこと
 	/// （和了牌Man8はMan6,7待ちの両面完成のため待ちの符0符。和了牌が単騎待ちにならない手牌で確認）。
 	/// </summary>
