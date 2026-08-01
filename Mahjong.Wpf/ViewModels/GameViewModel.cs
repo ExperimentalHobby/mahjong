@@ -6,7 +6,7 @@ namespace Mahjong.Wpf.ViewModels;
 
 /// <summary>
 /// 対局画面のViewModel。東家を人間プレイヤーとし、南家・西家・北家はCPU AIが自動進行する。
-/// 人間側は打牌・ツモ・ロン・ポンの選択が対象（リーチ・カン・九種九牌・チーは対象外、常に見送り扱いになる）。
+/// 人間側は打牌・ツモ・ロン・ポン・チーの選択が対象（リーチ・カン・九種九牌は対象外、常に見送り扱いになる）。
 /// AI・乱数の生成はコンストラクタインジェクションで受け取り、テスト時はFakeに差し替え可能にする。
 /// </summary>
 public sealed class GameViewModel : ViewModelBase
@@ -23,6 +23,7 @@ public sealed class GameViewModel : ViewModelBase
 	private readonly RelayCommand _tsumoCommand;
 	private readonly RelayCommand _ronCommand;
 	private readonly RelayCommand _ponCommand;
+	private readonly RelayCommand<(Tile HandTile1, Tile HandTile2)> _chiCommand;
 	private IReadOnlyList<Seat> _pendingAiRonCallers = [];
 
 	private string _roundInfoText = "";
@@ -33,6 +34,8 @@ public sealed class GameViewModel : ViewModelBase
 	private bool _isHumanTurn;
 	private bool _isHumanRonAvailable;
 	private bool _isHumanPonAvailable;
+	private bool _isHumanChiAvailable;
+	private IReadOnlyList<(Tile HandTile1, Tile HandTile2)> _chiCandidates = [];
 	private IReadOnlyList<Tile> _discardableTiles = [];
 	private IReadOnlyList<Tile> _eastConcealedTiles = [];
 	private string _eastMeldsText = "";
@@ -73,6 +76,7 @@ public sealed class GameViewModel : ViewModelBase
 		_tsumoCommand = new RelayCommand(Tsumo, () => IsHumanTurn && _match.CurrentEngine.CanTsumo());
 		_ronCommand = new RelayCommand(Ron, () => IsHumanRonAvailable);
 		_ponCommand = new RelayCommand(Pon, () => IsHumanPonAvailable);
+		_chiCommand = new RelayCommand<(Tile HandTile1, Tile HandTile2)>(Chi, candidate => IsHumanChiAvailable && ChiCandidates.Contains(candidate));
 		DrawForHumanIfNeeded();
 		RefreshProperties();
 	}
@@ -94,6 +98,12 @@ public sealed class GameViewModel : ViewModelBase
 
 	/// <summary>人間プレイヤーがポンを宣言するコマンド。<see cref="IsHumanPonAvailable"/>のときのみ実行できる。</summary>
 	public ICommand PonCommand => _ponCommand;
+
+	/// <summary>
+	/// 人間プレイヤーがチーを宣言するコマンド。<see cref="IsHumanChiAvailable"/>かつ<see cref="ChiCandidates"/>に
+	/// 含まれる組み合わせを引数に渡したときのみ実行できる。
+	/// </summary>
+	public ICommand ChiCommand => _chiCommand;
 
 	/// <summary>場風・局数・本場数の表示（例: 「東1局 0本場」）。</summary>
 	public string RoundInfoText { get => _roundInfoText; private set => SetField(ref _roundInfoText, value); }
@@ -124,6 +134,18 @@ public sealed class GameViewModel : ViewModelBase
 	/// この状態の間、<see cref="AdvanceCommand"/>を実行すると宣言を見送ったものとして扱われる。
 	/// </summary>
 	public bool IsHumanPonAvailable { get => _isHumanPonAvailable; private set => SetField(ref _isHumanPonAvailable, value); }
+
+	/// <summary>
+	/// 人間プレイヤーが直前の他家（上家）の打牌に対してチーを宣言できるかどうか。
+	/// この状態の間、<see cref="AdvanceCommand"/>を実行すると宣言を見送ったものとして扱われる。
+	/// </summary>
+	public bool IsHumanChiAvailable { get => _isHumanChiAvailable; private set => SetField(ref _isHumanChiAvailable, value); }
+
+	/// <summary>
+	/// <see cref="IsHumanChiAvailable"/>が<c>true</c>のとき、チーに使える手牌2枚の組み合わせの一覧。
+	/// 低め・中め・高めの複数パターンに該当する場合は複数件になる。
+	/// </summary>
+	public IReadOnlyList<(Tile HandTile1, Tile HandTile2)> ChiCandidates { get => _chiCandidates; private set => SetField(ref _chiCandidates, value); }
 
 	/// <summary>人間プレイヤーの手番中、打牌として選べる牌の一覧。手番でない場合は空。</summary>
 	public IReadOnlyList<Tile> DiscardableTiles { get => _discardableTiles; private set => SetField(ref _discardableTiles, value); }
@@ -196,9 +218,9 @@ public sealed class GameViewModel : ViewModelBase
 			return;
 		}
 
-		if (IsHumanPonAvailable)
+		if (IsHumanPonAvailable || IsHumanChiAvailable)
 		{
-			IsHumanPonAvailable = false;
+			ClearPendingNakiState();
 			DrawForHumanIfNeeded();
 			RefreshProperties();
 			return;
@@ -222,16 +244,31 @@ public sealed class GameViewModel : ViewModelBase
 
 			_autoPlayDriver.ResolveRon(engine);
 
-			if (engine.Winners.Count == 0 && engine.CanPon(HumanSeat))
+			if (engine.Winners.Count == 0)
 			{
-				IsHumanPonAvailable = true;
-				RefreshProperties();
-				return;
+				var chiCandidates = engine.GetChiCandidates(HumanSeat);
+				var canPon = engine.CanPon(HumanSeat);
+				if (canPon || chiCandidates.Count > 0)
+				{
+					IsHumanPonAvailable = canPon;
+					IsHumanChiAvailable = chiCandidates.Count > 0;
+					ChiCandidates = chiCandidates;
+					RefreshProperties();
+					return;
+				}
 			}
 		}
 
 		DrawForHumanIfNeeded();
 		RefreshProperties();
+	}
+
+	/// <summary>ポン・チーの保留状態（宣言待ち）をクリアする。どちらかを宣言した場合、または両方を見送った場合に呼ぶ。</summary>
+	private void ClearPendingNakiState()
+	{
+		IsHumanPonAvailable = false;
+		IsHumanChiAvailable = false;
+		ChiCandidates = [];
 	}
 
 	private void Discard(Tile tile)
@@ -284,7 +321,20 @@ public sealed class GameViewModel : ViewModelBase
 			.Take(2)
 			.ToList();
 		engine.CallPon(HumanSeat, handTiles[0], handTiles[1]);
-		IsHumanPonAvailable = false;
+		ClearPendingNakiState();
+		RefreshProperties();
+	}
+
+	private void Chi((Tile HandTile1, Tile HandTile2) candidate)
+	{
+		if (!IsHumanChiAvailable || !ChiCandidates.Contains(candidate))
+		{
+			return;
+		}
+
+		var engine = _match.CurrentEngine;
+		engine.CallChi(HumanSeat, candidate.HandTile1, candidate.HandTile2);
+		ClearPendingNakiState();
 		RefreshProperties();
 	}
 
@@ -326,7 +376,7 @@ public sealed class GameViewModel : ViewModelBase
 		CurrentTurnSeatText = $"現在の手番: {ToSeatName(engine.CurrentTurn)}";
 		LiveWallCountText = $"残り牌: {engine.LiveWallCount}枚";
 		ResultText = BuildResultText(engine);
-		AdvanceButtonText = IsHumanRonAvailable || IsHumanPonAvailable ? "見送る" : "次へ";
+		AdvanceButtonText = IsHumanRonAvailable || IsHumanPonAvailable || IsHumanChiAvailable ? "見送る" : "次へ";
 		IsHumanTurn = engine.Winners.Count == 0 && !engine.IsMidHandDraw && !engine.IsExhaustiveDraw &&
 			engine.CurrentTurn == HumanSeat && engine.Hands[HumanSeat].HasPendingTile;
 		DiscardableTiles = IsHumanTurn ? [.. engine.Hands[HumanSeat].ConcealedTiles] : [];
@@ -356,6 +406,7 @@ public sealed class GameViewModel : ViewModelBase
 		_tsumoCommand.RaiseCanExecuteChanged();
 		_ronCommand.RaiseCanExecuteChanged();
 		_ponCommand.RaiseCanExecuteChanged();
+		_chiCommand.RaiseCanExecuteChanged();
 	}
 
 	private string BuildResultText(MahjongEngine engine)

@@ -323,6 +323,30 @@ public class GameViewModelTests
 		Assert.Equal(concealedCountBefore, viewModel.EastConcealedTiles.Count);
 	}
 
+	/// <summary>パス条件: コンストラクタ直後（チー宣言可能な状況でない）、ChiCommand.CanExecute()がfalseであること。</summary>
+	[Fact]
+	public void ChiCommand_InitialState_CanExecuteReturnsFalse()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+		var dummyCandidate = (new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 2));
+
+		Assert.False(viewModel.ChiCommand.CanExecute(dummyCandidate));
+	}
+
+	/// <summary>パス条件: チー宣言可能でない状態でChiCommand.Executeを呼んでも例外を投げず、東家の手牌枚数が変化しないこと。</summary>
+	[Fact]
+	public void ChiCommand_NotAvailable_ExecuteDoesNotThrowAndHandUnchanged()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+		var concealedCountBefore = viewModel.EastConcealedTiles.Count;
+		var dummyCandidate = (new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 2));
+
+		var exception = Record.Exception(() => viewModel.ChiCommand.Execute(dummyCandidate));
+
+		Assert.Null(exception);
+		Assert.Equal(concealedCountBefore, viewModel.EastConcealedTiles.Count);
+	}
+
 	/// <summary>
 	/// パス条件: 人間の手番中（本来AdvanceCommandは無効）にExecuteを直接呼んでも例外を投げないこと
 	/// （CanExecuteのUI側の再判定タイミングに関わらず、実行本体側でも人間の手番中は何もしないよう防御する）。

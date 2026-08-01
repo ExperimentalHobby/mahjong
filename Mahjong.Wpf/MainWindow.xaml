@@ -146,6 +146,19 @@
                 <Button Content="ロン" Command="{Binding RonCommand}" Padding="8,2" Margin="0,0,4,0"/>
                 <Button Content="ポン" Command="{Binding PonCommand}" Padding="8,2"/>
             </StackPanel>
+            <!-- チーの候補（複数パターンに該当する場合は複数表示され、いずれか一つを選ぶ） -->
+            <ItemsControl ItemsSource="{Binding ChiCandidates}" ItemsPanel="{StaticResource HorizontalStackPanelTemplate}" HorizontalAlignment="Center" Margin="0,4,0,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Command="{Binding DataContext.ChiCommand, ElementName=RootWindow}" CommandParameter="{Binding}" Padding="2" Margin="2,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Image Source="{Binding Item1, Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource HandTileImageStyle}"/>
+                                <Image Source="{Binding Item2, Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource HandTileImageStyle}"/>
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
             <ItemsControl ItemsSource="{Binding EastConcealedTiles}" ItemTemplate="{StaticResource DiscardableHandTileTemplate}" ItemsPanel="{StaticResource HorizontalStackPanelTemplate}" HorizontalAlignment="Center"/>
             <TextBlock Text="{Binding EastMeldsText}" HorizontalAlignment="Center"/>
         </StackPanel>

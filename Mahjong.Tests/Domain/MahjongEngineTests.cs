@@ -4605,6 +4605,92 @@ public class MahjongEngineTests
 		Assert.False(engine.CanChi(Seat.West));
 	}
 
+	/// <summary>
+	/// パス条件: 低め・中め・高めの3パターン全てに該当する組み合わせが手牌にある場合、
+	/// GetChiCandidates(caller) が3件の組み合わせを全て返すこと。
+	/// </summary>
+	[Fact]
+	public void GetChiCandidates_AllThreePatternsExist_ReturnsAllThreeCandidates()
+	{
+		var discardedTile = new Tile(TileSuit.Sou, 5);
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = new Hand(
+			[
+				new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 4),
+				new Tile(TileSuit.Sou, 6), new Tile(TileSuit.Sou, 7),
+				new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3),
+				new Tile(TileSuit.Man, 4), new Tile(TileSuit.Man, 5), new Tile(TileSuit.Man, 6),
+				new Tile(TileSuit.Man, 7), new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 9),
+			]),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(
+			Wall.CreateShuffled(new Random(1)), hands, Seat.South, (discardedTile, Seat.East));
+
+		var candidates = engine.GetChiCandidates(Seat.South);
+
+		Assert.Equal(3, candidates.Count);
+		Assert.Contains((new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 4)), candidates);
+		Assert.Contains((new Tile(TileSuit.Sou, 4), new Tile(TileSuit.Sou, 6)), candidates);
+		Assert.Contains((new Tile(TileSuit.Sou, 6), new Tile(TileSuit.Sou, 7)), candidates);
+	}
+
+	/// <summary>パス条件: チーできる条件を満たさない場合、GetChiCandidates(caller) が空を返すこと。</summary>
+	[Fact]
+	public void GetChiCandidates_NotNextSeat_ReturnsEmpty()
+	{
+		var discardedTile = new Tile(TileSuit.Sou, 1);
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.West] = new Hand(
+			[
+				new Tile(TileSuit.Sou, 2), new Tile(TileSuit.Sou, 3),
+				new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3),
+				new Tile(TileSuit.Man, 4), new Tile(TileSuit.Man, 5), new Tile(TileSuit.Man, 6),
+				new Tile(TileSuit.Man, 7), new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 9),
+				new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 2),
+			]),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(
+			Wall.CreateShuffled(new Random(1)), hands, Seat.South, (discardedTile, Seat.East));
+
+		Assert.Empty(engine.GetChiCandidates(Seat.West));
+	}
+
+	/// <summary>パス条件: 手牌の赤ドラがチー候補に含まれる場合、赤ドラの実インスタンス（IsRedFive=true）が返ること。</summary>
+	[Fact]
+	public void GetChiCandidates_RedFiveInHand_ReturnsRedFiveInstance()
+	{
+		var discardedTile = new Tile(TileSuit.Sou, 3);
+		var redFive = new Tile(TileSuit.Sou, 5, isRedFive: true);
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = new Hand(
+			[
+				new Tile(TileSuit.Sou, 4), redFive,
+				new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3),
+				new Tile(TileSuit.Man, 4), new Tile(TileSuit.Man, 5), new Tile(TileSuit.Man, 6),
+				new Tile(TileSuit.Man, 7), new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 9),
+				new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 2),
+			]),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(
+			Wall.CreateShuffled(new Random(1)), hands, Seat.South, (discardedTile, Seat.East));
+
+		var candidates = engine.GetChiCandidates(Seat.South);
+
+		Assert.Contains((new Tile(TileSuit.Sou, 4), redFive), candidates);
+	}
+
 	/// <summary>パス条件: callerが直前の捨て牌と同じ種類を3枚持つ場合、CanOpenKan(caller) が true を返すこと。</summary>
 	[Fact]
 	public void CanOpenKan_CallerHasThreeMatchingTiles_ReturnsTrue()

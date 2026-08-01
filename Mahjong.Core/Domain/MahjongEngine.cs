@@ -394,29 +394,60 @@ public sealed class MahjongEngine
 	}
 
 	/// <summary>直前の捨て牌に対して<paramref name="caller"/>がチーを宣言できるかどうか（例外は投げない）。</summary>
-	public bool CanChi(Seat caller)
+	public bool CanChi(Seat caller) => GetChiCandidates(caller).Count > 0;
+
+	/// <summary>
+	/// 直前の捨て牌に対して<paramref name="caller"/>がチーを宣言できる手牌の組み合わせを、
+	/// 低め・中め・高めの順子パターンごとに列挙する（該当しないパターンは含まない）。
+	/// 複数のパターンに該当する場合は、それぞれを別の候補として返す（<see cref="CallChi"/>で
+	/// どの組み合わせを使うか呼び出し側が選ぶ想定）。
+	/// </summary>
+	public IReadOnlyList<(Tile HandTile1, Tile HandTile2)> GetChiCandidates(Seat caller)
 	{
 		if (LastDiscard is not { } lastDiscard || _isChankanTile || caller != NextSeat(lastDiscard.Discarder))
 		{
-			return false;
+			return [];
 		}
 
 		var tile = lastDiscard.Tile;
 		if (tile.Suit == TileSuit.Honor)
 		{
+			return [];
+		}
+
+		var concealedTiles = _hands[caller].ConcealedTiles;
+		bool TryFindRank(int rank, out Tile found)
+		{
+			foreach (var concealed in concealedTiles)
+			{
+				if (concealed.Suit == tile.Suit && concealed.Rank == rank)
+				{
+					found = concealed;
+					return true;
+				}
+			}
+
+			found = default;
 			return false;
 		}
 
-		var concealedRanks = _hands[caller].ConcealedTiles
-			.Where(concealed => concealed.Suit == tile.Suit)
-			.Select(concealed => concealed.Rank)
-			.ToList();
-		bool HasRank(int rank) => concealedRanks.Contains(rank);
+		var candidates = new List<(Tile, Tile)>();
+		if (tile.Rank >= 3 && TryFindRank(tile.Rank - 2, out var low1) && TryFindRank(tile.Rank - 1, out var low2))
+		{
+			candidates.Add((low1, low2));
+		}
 
-		var lowSequence = tile.Rank >= 3 && HasRank(tile.Rank - 2) && HasRank(tile.Rank - 1);
-		var midSequence = tile.Rank is >= 2 and <= 8 && HasRank(tile.Rank - 1) && HasRank(tile.Rank + 1);
-		var highSequence = tile.Rank <= 7 && HasRank(tile.Rank + 1) && HasRank(tile.Rank + 2);
-		return lowSequence || midSequence || highSequence;
+		if (tile.Rank is >= 2 and <= 8 && TryFindRank(tile.Rank - 1, out var mid1) && TryFindRank(tile.Rank + 1, out var mid2))
+		{
+			candidates.Add((mid1, mid2));
+		}
+
+		if (tile.Rank <= 7 && TryFindRank(tile.Rank + 1, out var high1) && TryFindRank(tile.Rank + 2, out var high2))
+		{
+			candidates.Add((high1, high2));
+		}
+
+		return candidates;
 	}
 
 	/// <summary>直前の捨て牌に対して<paramref name="caller"/>が大明槓を宣言できるかどうか（例外は投げない）。</summary>
