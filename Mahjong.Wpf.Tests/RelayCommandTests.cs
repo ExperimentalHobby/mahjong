@@ -43,4 +43,60 @@ public class RelayCommandTests
 
 		Assert.Equal("5m", received);
 	}
+
+	/// <summary>
+	/// パス条件: RaiseCanExecuteChanged呼び出しでCanExecuteChangedイベントが発火すること
+	/// （CommandManager.RequerySuggestedのみに依存せず、ViewModel側から明示的にボタンの有効/無効を再判定させるため）。
+	/// </summary>
+	[Fact]
+	public void RaiseCanExecuteChanged_Invoked_RaisesCanExecuteChangedEvent()
+	{
+		var command = new RelayCommand(() => { });
+		var raisedCount = 0;
+		command.CanExecuteChanged += (_, _) => raisedCount++;
+
+		command.RaiseCanExecuteChanged();
+
+		Assert.Equal(1, raisedCount);
+	}
+
+	/// <summary>パス条件: 型付きRelayCommand&lt;T&gt;でもRaiseCanExecuteChanged呼び出しでCanExecuteChangedイベントが発火すること。</summary>
+	[Fact]
+	public void GenericRaiseCanExecuteChanged_Invoked_RaisesCanExecuteChangedEvent()
+	{
+		var command = new RelayCommand<string>(_ => { });
+		var raisedCount = 0;
+		command.CanExecuteChanged += (_, _) => raisedCount++;
+
+		command.RaiseCanExecuteChanged();
+
+		Assert.Equal(1, raisedCount);
+	}
+
+	/// <summary>
+	/// パス条件: CommandParameterが未解決でnullのときにCanExecuteを呼んでも例外を投げず、falseを返すこと
+	/// （WPFはバインディング解決前にCommandParameter=nullでCanExecuteを問い合わせることがあるため、
+	/// 値型Tへの強制キャストで例外を投げるとWPF側でコマンドが機能しなくなる）。
+	/// </summary>
+	[Fact]
+	public void GenericCanExecute_NullParameter_ReturnsFalseWithoutThrowing()
+	{
+		var command = new RelayCommand<int>(_ => { }, _ => true);
+
+		var result = command.CanExecute(null);
+
+		Assert.False(result);
+	}
+
+	/// <summary>パス条件: CommandParameterがnullのときにExecuteを呼んでも例外を投げず、executeデリゲートが呼ばれないこと。</summary>
+	[Fact]
+	public void GenericExecute_NullParameter_DoesNotThrowAndDoesNotInvokeDelegate()
+	{
+		var callCount = 0;
+		var command = new RelayCommand<int>(_ => callCount++);
+
+		command.Execute(null);
+
+		Assert.Equal(0, callCount);
+	}
 }

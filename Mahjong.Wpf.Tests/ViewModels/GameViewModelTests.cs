@@ -223,4 +223,91 @@ public class GameViewModelTests
 		Assert.Equal(13, viewModel.EastConcealedTiles.Count);
 		Assert.Equal([discardedTile], viewModel.EastDiscardTiles);
 	}
+
+	/// <summary>
+	/// パス条件: DiscardCommand実行後、EastConcealedTilesについてPropertyChangedが発火すること
+	/// （Hand.ConcealedTilesは内部のListをミュータブルに変更するだけで参照が変わらないため、
+	/// RefreshProperties側で対策していないと参照比較のSetFieldが変化を検知できずUIが更新されない）。
+	/// </summary>
+	[Fact]
+	public void DiscardCommand_Execute_RaisesPropertyChangedForEastConcealedTiles()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+		var discardedTile = viewModel.DiscardableTiles[0];
+		var raisedPropertyNames = new List<string?>();
+		viewModel.PropertyChanged += (_, e) => raisedPropertyNames.Add(e.PropertyName);
+
+		viewModel.DiscardCommand.Execute(discardedTile);
+
+		Assert.Contains(nameof(GameViewModel.EastConcealedTiles), raisedPropertyNames);
+	}
+
+	/// <summary>パス条件: コンストラクタ直後（手牌が和了形でない）、TsumoCommand.CanExecute()がfalseであること。</summary>
+	[Fact]
+	public void TsumoCommand_InitialHandNotComplete_CanExecuteReturnsFalse()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+
+		Assert.False(viewModel.TsumoCommand.CanExecute(null));
+	}
+
+	/// <summary>
+	/// パス条件: 手牌に存在しない牌でDiscardCommand.Executeを呼んでも例外を投げず、手番・手牌が変化しないこと
+	/// （WPFの入力イベントとレイアウト更新のタイミング次第で、既に無効な牌を指すボタンがクリックされることがあるため、
+	/// ViewModel側で防御的に無視する）。
+	/// </summary>
+	[Fact]
+	public void DiscardCommand_TileNotInHand_DoesNotThrowAndStateUnchanged()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+		var tileNotInHand = AllTileKinds().First(tile => !viewModel.DiscardableTiles.Contains(tile));
+
+		var exception = Record.Exception(() => viewModel.DiscardCommand.Execute(tileNotInHand));
+
+		Assert.Null(exception);
+		Assert.True(viewModel.IsHumanTurn);
+		Assert.Equal(14, viewModel.EastConcealedTiles.Count);
+	}
+
+	/// <summary>パス条件: 和了形でない状態でTsumoCommand.Executeを呼んでも例外を投げないこと。</summary>
+	[Fact]
+	public void TsumoCommand_HandNotComplete_ExecuteDoesNotThrow()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+
+		var exception = Record.Exception(() => viewModel.TsumoCommand.Execute(null));
+
+		Assert.Null(exception);
+	}
+
+	/// <summary>
+	/// パス条件: 人間の手番中（本来AdvanceCommandは無効）にExecuteを直接呼んでも例外を投げないこと
+	/// （CanExecuteのUI側の再判定タイミングに関わらず、実行本体側でも人間の手番中は何もしないよう防御する）。
+	/// </summary>
+	[Fact]
+	public void AdvanceCommand_HumanTurnInProgress_ExecuteDoesNotThrow()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+
+		var exception = Record.Exception(() => viewModel.AdvanceCommand.Execute(null));
+
+		Assert.Null(exception);
+		Assert.True(viewModel.IsHumanTurn);
+	}
+
+	private static IEnumerable<Tile> AllTileKinds()
+	{
+		foreach (var suit in new[] { TileSuit.Man, TileSuit.Pin, TileSuit.Sou })
+		{
+			for (var rank = 1; rank <= 9; rank++)
+			{
+				yield return new Tile(suit, rank);
+			}
+		}
+
+		for (var rank = 1; rank <= 7; rank++)
+		{
+			yield return new Tile(TileSuit.Honor, rank);
+		}
+	}
 }

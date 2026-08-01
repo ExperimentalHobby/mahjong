@@ -19,6 +19,9 @@ public sealed class GameViewModel : ViewModelBase
 	private readonly Random _random;
 	private readonly AutoPlayDriver _autoPlayDriver;
 	private readonly MahjongMatch _match;
+	private readonly RelayCommand _advanceCommand;
+	private readonly RelayCommand<Tile> _discardCommand;
+	private readonly RelayCommand _tsumoCommand;
 
 	private string _roundInfoText = "";
 	private string _currentTurnSeatText = "";
@@ -60,8 +63,9 @@ public sealed class GameViewModel : ViewModelBase
 				: CreateAIStrategy(AIDifficulty.Normal, _random));
 		_autoPlayDriver = new AutoPlayDriver(strategies);
 
-		AdvanceCommand = new RelayCommand(Advance, () => !_match.IsMatchOver && _match.CurrentEngine.CurrentTurn != HumanSeat);
-		DiscardCommand = new RelayCommand<Tile>(Discard, _ => IsHumanTurn);
+		_advanceCommand = new RelayCommand(Advance, () => !_match.IsMatchOver && !IsHumanTurn);
+		_discardCommand = new RelayCommand<Tile>(Discard, _ => IsHumanTurn);
+		_tsumoCommand = new RelayCommand(Tsumo, () => IsHumanTurn && _match.CurrentEngine.CanTsumo());
 		DrawForHumanIfNeeded();
 		RefreshProperties();
 	}
@@ -70,10 +74,13 @@ public sealed class GameViewModel : ViewModelBase
 	internal IAIStrategy CreateAIStrategy(AIDifficulty difficulty, Random random) => _createAIStrategy(difficulty, random);
 
 	/// <summary>局・手番を1つ進めるコマンド。局が終了していれば次局へ進める。人間の手番中は実行できない。</summary>
-	public ICommand AdvanceCommand { get; }
+	public ICommand AdvanceCommand => _advanceCommand;
 
 	/// <summary>人間プレイヤーが牌を選んで打牌するコマンド。人間の手番中のみ実行できる。</summary>
-	public ICommand DiscardCommand { get; }
+	public ICommand DiscardCommand => _discardCommand;
+
+	/// <summary>人間プレイヤーがツモ和了を宣言するコマンド。人間の手番かつ和了形のときのみ実行できる。</summary>
+	public ICommand TsumoCommand => _tsumoCommand;
 
 	/// <summary>場風・局数・本場数の表示（例: 「東1局 0本場」）。</summary>
 	public string RoundInfoText { get => _roundInfoText; private set => SetField(ref _roundInfoText, value); }
@@ -141,8 +148,18 @@ public sealed class GameViewModel : ViewModelBase
 	/// <summary>北家の持ち点の表示。</summary>
 	public string NorthScoreText { get => _northScoreText; private set => SetField(ref _northScoreText, value); }
 
+	/// <summary>
+	/// 各コマンドの実行本体。WPFはボタンの入力イベントとレイアウト更新（<see cref="RelayCommand.CanExecuteChanged"/>
+	/// に基づく再判定）のタイミングがずれることがあり、既に無効になったはずの操作がここまで届く場合がある。
+	/// そのため<c>CanExecute</c>と同じ前提条件をここでも再確認し、満たさなければ何もしない。
+	/// </summary>
 	private void Advance()
 	{
+		if (_match.IsMatchOver || IsHumanTurn)
+		{
+			return;
+		}
+
 		var engine = _match.CurrentEngine;
 		if (engine.Winners.Count > 0 || engine.IsMidHandDraw || engine.IsExhaustiveDraw)
 		{
@@ -159,8 +176,24 @@ public sealed class GameViewModel : ViewModelBase
 
 	private void Discard(Tile tile)
 	{
+		if (!IsHumanTurn || !_match.CurrentEngine.Hands[HumanSeat].ConcealedTiles.Contains(tile))
+		{
+			return;
+		}
+
 		_match.CurrentEngine.Discard(tile);
 		DrawForHumanIfNeeded();
+		RefreshProperties();
+	}
+
+	private void Tsumo()
+	{
+		if (!IsHumanTurn || !_match.CurrentEngine.CanTsumo())
+		{
+			return;
+		}
+
+		_match.CurrentEngine.CallTsumo();
 		RefreshProperties();
 	}
 
@@ -185,28 +218,33 @@ public sealed class GameViewModel : ViewModelBase
 		CurrentTurnSeatText = $"現在の手番: {ToSeatName(engine.CurrentTurn)}";
 		LiveWallCountText = $"残り牌: {engine.LiveWallCount}枚";
 		ResultText = BuildResultText(engine);
-		IsHumanTurn = engine.CurrentTurn == HumanSeat && engine.Hands[HumanSeat].HasPendingTile;
-		DiscardableTiles = IsHumanTurn ? engine.Hands[HumanSeat].ConcealedTiles : [];
+		IsHumanTurn = engine.Winners.Count == 0 && !engine.IsMidHandDraw && !engine.IsExhaustiveDraw &&
+			engine.CurrentTurn == HumanSeat && engine.Hands[HumanSeat].HasPendingTile;
+		DiscardableTiles = IsHumanTurn ? [.. engine.Hands[HumanSeat].ConcealedTiles] : [];
 
-		EastConcealedTiles = engine.Hands[Seat.East].ConcealedTiles;
+		EastConcealedTiles = [.. engine.Hands[Seat.East].ConcealedTiles];
 		EastMeldsText = BuildMeldsText(engine.Hands[Seat.East]);
-		EastDiscardTiles = engine.Hands[Seat.East].Discards;
+		EastDiscardTiles = [.. engine.Hands[Seat.East].Discards];
 		EastScoreText = BuildScoreText(engine, Seat.East);
 
-		SouthConcealedTiles = engine.Hands[Seat.South].ConcealedTiles;
+		SouthConcealedTiles = [.. engine.Hands[Seat.South].ConcealedTiles];
 		SouthMeldsText = BuildMeldsText(engine.Hands[Seat.South]);
-		SouthDiscardTiles = engine.Hands[Seat.South].Discards;
+		SouthDiscardTiles = [.. engine.Hands[Seat.South].Discards];
 		SouthScoreText = BuildScoreText(engine, Seat.South);
 
-		WestConcealedTiles = engine.Hands[Seat.West].ConcealedTiles;
+		WestConcealedTiles = [.. engine.Hands[Seat.West].ConcealedTiles];
 		WestMeldsText = BuildMeldsText(engine.Hands[Seat.West]);
-		WestDiscardTiles = engine.Hands[Seat.West].Discards;
+		WestDiscardTiles = [.. engine.Hands[Seat.West].Discards];
 		WestScoreText = BuildScoreText(engine, Seat.West);
 
-		NorthConcealedTiles = engine.Hands[Seat.North].ConcealedTiles;
+		NorthConcealedTiles = [.. engine.Hands[Seat.North].ConcealedTiles];
 		NorthMeldsText = BuildMeldsText(engine.Hands[Seat.North]);
-		NorthDiscardTiles = engine.Hands[Seat.North].Discards;
+		NorthDiscardTiles = [.. engine.Hands[Seat.North].Discards];
 		NorthScoreText = BuildScoreText(engine, Seat.North);
+
+		_advanceCommand.RaiseCanExecuteChanged();
+		_discardCommand.RaiseCanExecuteChanged();
+		_tsumoCommand.RaiseCanExecuteChanged();
 	}
 
 	private string BuildResultText(MahjongEngine engine)
