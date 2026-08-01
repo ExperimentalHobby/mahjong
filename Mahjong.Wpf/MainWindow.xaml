@@ -98,7 +98,7 @@
                 <TextBlock Text="{Binding LiveWallCountText}"/>
             </StackPanel>
             <TextBlock Text="{Binding ResultText}" Margin="0,8,0,8" FontWeight="Bold" HorizontalAlignment="Center"/>
-            <Button Content="次へ" Command="{Binding AdvanceCommand}" Padding="12,4" HorizontalAlignment="Center"/>
+            <Button Content="{Binding AdvanceButtonText}" Command="{Binding AdvanceCommand}" Padding="12,4" HorizontalAlignment="Center"/>
         </StackPanel>
 
         <!-- 中段右: 南家（縦積み） -->
@@ -118,7 +118,8 @@
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                 <TextBlock Text="東家" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <TextBlock Text="{Binding EastScoreText}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <Button Content="ツモ" Command="{Binding TsumoCommand}" Padding="8,2"/>
+                <Button Content="ツモ" Command="{Binding TsumoCommand}" Padding="8,2" Margin="0,0,4,0"/>
+                <Button Content="ロン" Command="{Binding RonCommand}" Padding="8,2"/>
             </StackPanel>
             <ItemsControl ItemsSource="{Binding EastConcealedTiles}" ItemTemplate="{StaticResource DiscardableHandTileTemplate}" ItemsPanel="{StaticResource HorizontalStackPanelTemplate}" HorizontalAlignment="Center"/>
             <TextBlock Text="{Binding EastMeldsText}" HorizontalAlignment="Center"/>
