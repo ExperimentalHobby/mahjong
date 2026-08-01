@@ -14,6 +14,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Resource Include="Assets\Tiles\*.png" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Mahjong.Wpf.Tests" />
   </ItemGroup>
 

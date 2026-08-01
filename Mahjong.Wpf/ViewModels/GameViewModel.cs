@@ -26,17 +26,21 @@ public sealed class GameViewModel : ViewModelBase
 	private string _resultText = "";
 	private bool _isHumanTurn;
 	private IReadOnlyList<Tile> _discardableTiles = [];
-	private string _eastHandText = "";
-	private string _eastDiscardsText = "";
+	private IReadOnlyList<Tile> _eastConcealedTiles = [];
+	private string _eastMeldsText = "";
+	private IReadOnlyList<Tile> _eastDiscardTiles = [];
 	private string _eastScoreText = "";
-	private string _southHandText = "";
-	private string _southDiscardsText = "";
+	private IReadOnlyList<Tile> _southConcealedTiles = [];
+	private string _southMeldsText = "";
+	private IReadOnlyList<Tile> _southDiscardTiles = [];
 	private string _southScoreText = "";
-	private string _westHandText = "";
-	private string _westDiscardsText = "";
+	private IReadOnlyList<Tile> _westConcealedTiles = [];
+	private string _westMeldsText = "";
+	private IReadOnlyList<Tile> _westDiscardTiles = [];
 	private string _westScoreText = "";
-	private string _northHandText = "";
-	private string _northDiscardsText = "";
+	private IReadOnlyList<Tile> _northConcealedTiles = [];
+	private string _northMeldsText = "";
+	private IReadOnlyList<Tile> _northDiscardTiles = [];
 	private string _northScoreText = "";
 
 	/// <summary>
@@ -89,38 +93,50 @@ public sealed class GameViewModel : ViewModelBase
 	/// <summary>人間プレイヤーの手番中、打牌として選べる牌の一覧。手番でない場合は空。</summary>
 	public IReadOnlyList<Tile> DiscardableTiles { get => _discardableTiles; private set => SetField(ref _discardableTiles, value); }
 
-	/// <summary>東家の手牌・副露の表示。</summary>
-	public string EastHandText { get => _eastHandText; private set => SetField(ref _eastHandText, value); }
+	/// <summary>東家の手牌（画像表示用）。</summary>
+	public IReadOnlyList<Tile> EastConcealedTiles { get => _eastConcealedTiles; private set => SetField(ref _eastConcealedTiles, value); }
 
-	/// <summary>東家の捨て牌の表示。</summary>
-	public string EastDiscardsText { get => _eastDiscardsText; private set => SetField(ref _eastDiscardsText, value); }
+	/// <summary>東家の副露の表示。副露が無ければ空文字。</summary>
+	public string EastMeldsText { get => _eastMeldsText; private set => SetField(ref _eastMeldsText, value); }
+
+	/// <summary>東家の捨て牌（画像表示用）。</summary>
+	public IReadOnlyList<Tile> EastDiscardTiles { get => _eastDiscardTiles; private set => SetField(ref _eastDiscardTiles, value); }
 
 	/// <summary>東家の持ち点の表示。</summary>
 	public string EastScoreText { get => _eastScoreText; private set => SetField(ref _eastScoreText, value); }
 
-	/// <summary>南家の手牌・副露の表示。</summary>
-	public string SouthHandText { get => _southHandText; private set => SetField(ref _southHandText, value); }
+	/// <summary>南家の手牌（画像表示用）。</summary>
+	public IReadOnlyList<Tile> SouthConcealedTiles { get => _southConcealedTiles; private set => SetField(ref _southConcealedTiles, value); }
 
-	/// <summary>南家の捨て牌の表示。</summary>
-	public string SouthDiscardsText { get => _southDiscardsText; private set => SetField(ref _southDiscardsText, value); }
+	/// <summary>南家の副露の表示。副露が無ければ空文字。</summary>
+	public string SouthMeldsText { get => _southMeldsText; private set => SetField(ref _southMeldsText, value); }
+
+	/// <summary>南家の捨て牌（画像表示用）。</summary>
+	public IReadOnlyList<Tile> SouthDiscardTiles { get => _southDiscardTiles; private set => SetField(ref _southDiscardTiles, value); }
 
 	/// <summary>南家の持ち点の表示。</summary>
 	public string SouthScoreText { get => _southScoreText; private set => SetField(ref _southScoreText, value); }
 
-	/// <summary>西家の手牌・副露の表示。</summary>
-	public string WestHandText { get => _westHandText; private set => SetField(ref _westHandText, value); }
+	/// <summary>西家の手牌（画像表示用）。</summary>
+	public IReadOnlyList<Tile> WestConcealedTiles { get => _westConcealedTiles; private set => SetField(ref _westConcealedTiles, value); }
 
-	/// <summary>西家の捨て牌の表示。</summary>
-	public string WestDiscardsText { get => _westDiscardsText; private set => SetField(ref _westDiscardsText, value); }
+	/// <summary>西家の副露の表示。副露が無ければ空文字。</summary>
+	public string WestMeldsText { get => _westMeldsText; private set => SetField(ref _westMeldsText, value); }
+
+	/// <summary>西家の捨て牌（画像表示用）。</summary>
+	public IReadOnlyList<Tile> WestDiscardTiles { get => _westDiscardTiles; private set => SetField(ref _westDiscardTiles, value); }
 
 	/// <summary>西家の持ち点の表示。</summary>
 	public string WestScoreText { get => _westScoreText; private set => SetField(ref _westScoreText, value); }
 
-	/// <summary>北家の手牌・副露の表示。</summary>
-	public string NorthHandText { get => _northHandText; private set => SetField(ref _northHandText, value); }
+	/// <summary>北家の手牌（画像表示用）。</summary>
+	public IReadOnlyList<Tile> NorthConcealedTiles { get => _northConcealedTiles; private set => SetField(ref _northConcealedTiles, value); }
 
-	/// <summary>北家の捨て牌の表示。</summary>
-	public string NorthDiscardsText { get => _northDiscardsText; private set => SetField(ref _northDiscardsText, value); }
+	/// <summary>北家の副露の表示。副露が無ければ空文字。</summary>
+	public string NorthMeldsText { get => _northMeldsText; private set => SetField(ref _northMeldsText, value); }
+
+	/// <summary>北家の捨て牌（画像表示用）。</summary>
+	public IReadOnlyList<Tile> NorthDiscardTiles { get => _northDiscardTiles; private set => SetField(ref _northDiscardTiles, value); }
 
 	/// <summary>北家の持ち点の表示。</summary>
 	public string NorthScoreText { get => _northScoreText; private set => SetField(ref _northScoreText, value); }
@@ -172,20 +188,24 @@ public sealed class GameViewModel : ViewModelBase
 		IsHumanTurn = engine.CurrentTurn == HumanSeat && engine.Hands[HumanSeat].HasPendingTile;
 		DiscardableTiles = IsHumanTurn ? engine.Hands[HumanSeat].ConcealedTiles : [];
 
-		EastHandText = BuildHandText(engine.Hands[Seat.East]);
-		EastDiscardsText = BuildDiscardsText(engine.Hands[Seat.East]);
+		EastConcealedTiles = engine.Hands[Seat.East].ConcealedTiles;
+		EastMeldsText = BuildMeldsText(engine.Hands[Seat.East]);
+		EastDiscardTiles = engine.Hands[Seat.East].Discards;
 		EastScoreText = BuildScoreText(engine, Seat.East);
 
-		SouthHandText = BuildHandText(engine.Hands[Seat.South]);
-		SouthDiscardsText = BuildDiscardsText(engine.Hands[Seat.South]);
+		SouthConcealedTiles = engine.Hands[Seat.South].ConcealedTiles;
+		SouthMeldsText = BuildMeldsText(engine.Hands[Seat.South]);
+		SouthDiscardTiles = engine.Hands[Seat.South].Discards;
 		SouthScoreText = BuildScoreText(engine, Seat.South);
 
-		WestHandText = BuildHandText(engine.Hands[Seat.West]);
-		WestDiscardsText = BuildDiscardsText(engine.Hands[Seat.West]);
+		WestConcealedTiles = engine.Hands[Seat.West].ConcealedTiles;
+		WestMeldsText = BuildMeldsText(engine.Hands[Seat.West]);
+		WestDiscardTiles = engine.Hands[Seat.West].Discards;
 		WestScoreText = BuildScoreText(engine, Seat.West);
 
-		NorthHandText = BuildHandText(engine.Hands[Seat.North]);
-		NorthDiscardsText = BuildDiscardsText(engine.Hands[Seat.North]);
+		NorthConcealedTiles = engine.Hands[Seat.North].ConcealedTiles;
+		NorthMeldsText = BuildMeldsText(engine.Hands[Seat.North]);
+		NorthDiscardTiles = engine.Hands[Seat.North].Discards;
 		NorthScoreText = BuildScoreText(engine, Seat.North);
 	}
 
@@ -205,14 +225,8 @@ public sealed class GameViewModel : ViewModelBase
 		return _match.IsMatchOver ? "半荘終了" : "";
 	}
 
-	private static string BuildHandText(Hand hand)
-	{
-		var concealed = string.Join(" ", hand.ConcealedTiles);
-		var melds = string.Join(" ", hand.Melds.Select(meld => $"[{meld.Type}: {string.Join(" ", meld.Tiles)}]"));
-		return melds.Length == 0 ? concealed : $"{concealed} {melds}";
-	}
-
-	private static string BuildDiscardsText(Hand hand) => string.Join(" ", hand.Discards);
+	private static string BuildMeldsText(Hand hand) =>
+		string.Join(" ", hand.Melds.Select(meld => $"[{meld.Type}: {string.Join(" ", meld.Tiles)}]"));
 
 	private static string BuildScoreText(MahjongEngine engine, Seat seat) => $"{engine.Scores[seat]}点";
 

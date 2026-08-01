@@ -4,8 +4,29 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:Mahjong.Wpf"
+        xmlns:converters="clr-namespace:Mahjong.Wpf.Converters"
         mc:Ignorable="d"
-        Title="麻雀" Height="500" Width="900">
+        Title="麻雀" Height="600" Width="1000">
+    <Window.Resources>
+        <converters:TileToImageSourceConverter x:Key="TileToImageSourceConverter"/>
+        <Style x:Key="HandTileImageStyle" TargetType="Image">
+            <Setter Property="Width" Value="40"/>
+            <Setter Property="Margin" Value="1"/>
+            <Setter Property="Stretch" Value="Uniform"/>
+        </Style>
+        <Style x:Key="DiscardTileImageStyle" TargetType="Image" BasedOn="{StaticResource HandTileImageStyle}">
+            <Setter Property="Width" Value="28"/>
+        </Style>
+        <DataTemplate x:Key="HandTileTemplate">
+            <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource HandTileImageStyle}"/>
+        </DataTemplate>
+        <DataTemplate x:Key="DiscardTileTemplate">
+            <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource DiscardTileImageStyle}"/>
+        </DataTemplate>
+        <ItemsPanelTemplate x:Key="WrapPanelTemplate">
+            <WrapPanel/>
+        </ItemsPanelTemplate>
+    </Window.Resources>
     <Grid Margin="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -32,30 +53,42 @@
         <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Text="{Binding ResultText}" Margin="0,8,0,8" FontWeight="Bold"/>
 
         <TextBlock Grid.Row="2" Grid.Column="0" Text="東家" Margin="0,4,8,4"/>
-        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding EastHandText}" TextWrapping="Wrap"/>
+        <StackPanel Grid.Row="2" Grid.Column="1">
+            <ItemsControl ItemsSource="{Binding EastConcealedTiles}" ItemTemplate="{StaticResource HandTileTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}"/>
+            <TextBlock Text="{Binding EastMeldsText}"/>
+        </StackPanel>
         <StackPanel Grid.Row="2" Grid.Column="2" Orientation="Horizontal">
-            <TextBlock Text="{Binding EastDiscardsText}" Margin="0,0,8,0"/>
+            <ItemsControl ItemsSource="{Binding EastDiscardTiles}" ItemTemplate="{StaticResource DiscardTileTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}" Width="180" Margin="0,0,8,0"/>
             <TextBlock Text="{Binding EastScoreText}"/>
         </StackPanel>
 
         <TextBlock Grid.Row="3" Grid.Column="0" Text="南家" Margin="0,4,8,4"/>
-        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SouthHandText}" TextWrapping="Wrap"/>
+        <StackPanel Grid.Row="3" Grid.Column="1">
+            <ItemsControl ItemsSource="{Binding SouthConcealedTiles}" ItemTemplate="{StaticResource HandTileTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}"/>
+            <TextBlock Text="{Binding SouthMeldsText}"/>
+        </StackPanel>
         <StackPanel Grid.Row="3" Grid.Column="2" Orientation="Horizontal">
-            <TextBlock Text="{Binding SouthDiscardsText}" Margin="0,0,8,0"/>
+            <ItemsControl ItemsSource="{Binding SouthDiscardTiles}" ItemTemplate="{StaticResource DiscardTileTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}" Width="180" Margin="0,0,8,0"/>
             <TextBlock Text="{Binding SouthScoreText}"/>
         </StackPanel>
 
         <TextBlock Grid.Row="4" Grid.Column="0" Text="西家" Margin="0,4,8,4"/>
-        <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding WestHandText}" TextWrapping="Wrap"/>
+        <StackPanel Grid.Row="4" Grid.Column="1">
+            <ItemsControl ItemsSource="{Binding WestConcealedTiles}" ItemTemplate="{StaticResource HandTileTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}"/>
+            <TextBlock Text="{Binding WestMeldsText}"/>
+        </StackPanel>
         <StackPanel Grid.Row="4" Grid.Column="2" Orientation="Horizontal">
-            <TextBlock Text="{Binding WestDiscardsText}" Margin="0,0,8,0"/>
+            <ItemsControl ItemsSource="{Binding WestDiscardTiles}" ItemTemplate="{StaticResource DiscardTileTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}" Width="180" Margin="0,0,8,0"/>
             <TextBlock Text="{Binding WestScoreText}"/>
         </StackPanel>
 
         <TextBlock Grid.Row="5" Grid.Column="0" Text="北家" Margin="0,4,8,4"/>
-        <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding NorthHandText}" TextWrapping="Wrap"/>
+        <StackPanel Grid.Row="5" Grid.Column="1">
+            <ItemsControl ItemsSource="{Binding NorthConcealedTiles}" ItemTemplate="{StaticResource HandTileTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}"/>
+            <TextBlock Text="{Binding NorthMeldsText}"/>
+        </StackPanel>
         <StackPanel Grid.Row="5" Grid.Column="2" Orientation="Horizontal">
-            <TextBlock Text="{Binding NorthDiscardsText}" Margin="0,0,8,0"/>
+            <ItemsControl ItemsSource="{Binding NorthDiscardTiles}" ItemTemplate="{StaticResource DiscardTileTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}" Width="180" Margin="0,0,8,0"/>
             <TextBlock Text="{Binding NorthScoreText}"/>
         </StackPanel>
 
@@ -69,10 +102,11 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Button Content="{Binding}"
-                                Command="{Binding DataContext.DiscardCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        <Button Command="{Binding DataContext.DiscardCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                 CommandParameter="{Binding}"
-                                Margin="2" Padding="6,2"/>
+                                Margin="2" Padding="2">
+                            <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource HandTileImageStyle}"/>
+                        </Button>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
