@@ -5,8 +5,59 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:Mahjong.Wpf"
         mc:Ignorable="d"
-        Title="麻雀" Height="450" Width="800">
-    <Grid>
+        Title="麻雀" Height="500" Width="900">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
 
+        <StackPanel Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" Orientation="Horizontal">
+            <TextBlock Text="{Binding RoundInfoText}" Margin="0,0,16,0"/>
+            <TextBlock Text="{Binding CurrentTurnSeatText}" Margin="0,0,16,0"/>
+            <TextBlock Text="{Binding LiveWallCountText}"/>
+        </StackPanel>
+
+        <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Text="{Binding ResultText}" Margin="0,8,0,8" FontWeight="Bold"/>
+
+        <TextBlock Grid.Row="2" Grid.Column="0" Text="東家" Margin="0,4,8,4"/>
+        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding EastHandText}" TextWrapping="Wrap"/>
+        <StackPanel Grid.Row="2" Grid.Column="2" Orientation="Horizontal">
+            <TextBlock Text="{Binding EastDiscardsText}" Margin="0,0,8,0"/>
+            <TextBlock Text="{Binding EastScoreText}"/>
+        </StackPanel>
+
+        <TextBlock Grid.Row="3" Grid.Column="0" Text="南家" Margin="0,4,8,4"/>
+        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SouthHandText}" TextWrapping="Wrap"/>
+        <StackPanel Grid.Row="3" Grid.Column="2" Orientation="Horizontal">
+            <TextBlock Text="{Binding SouthDiscardsText}" Margin="0,0,8,0"/>
+            <TextBlock Text="{Binding SouthScoreText}"/>
+        </StackPanel>
+
+        <TextBlock Grid.Row="4" Grid.Column="0" Text="西家" Margin="0,4,8,4"/>
+        <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding WestHandText}" TextWrapping="Wrap"/>
+        <StackPanel Grid.Row="4" Grid.Column="2" Orientation="Horizontal">
+            <TextBlock Text="{Binding WestDiscardsText}" Margin="0,0,8,0"/>
+            <TextBlock Text="{Binding WestScoreText}"/>
+        </StackPanel>
+
+        <TextBlock Grid.Row="5" Grid.Column="0" Text="北家" Margin="0,4,8,4"/>
+        <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding NorthHandText}" TextWrapping="Wrap"/>
+        <StackPanel Grid.Row="5" Grid.Column="2" Orientation="Horizontal">
+            <TextBlock Text="{Binding NorthDiscardsText}" Margin="0,0,8,0"/>
+            <TextBlock Text="{Binding NorthScoreText}"/>
+        </StackPanel>
+
+        <Button Grid.Row="6" Grid.Column="0" Content="次へ" Command="{Binding AdvanceCommand}" Margin="0,12,0,0" Padding="12,4" HorizontalAlignment="Left"/>
     </Grid>
 </Window>
