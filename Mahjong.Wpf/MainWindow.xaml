@@ -6,36 +6,57 @@
         xmlns:local="clr-namespace:Mahjong.Wpf"
         xmlns:converters="clr-namespace:Mahjong.Wpf.Converters"
         mc:Ignorable="d"
-        Title="麻雀" Height="600" Width="1000">
+        Title="麻雀" Height="750" Width="1300">
     <Window.Resources>
         <converters:TileToImageSourceConverter x:Key="TileToImageSourceConverter"/>
         <Style x:Key="HandTileImageStyle" TargetType="Image">
-            <Setter Property="Width" Value="40"/>
+            <Setter Property="Width" Value="36"/>
             <Setter Property="Margin" Value="1"/>
             <Setter Property="Stretch" Value="Uniform"/>
         </Style>
         <Style x:Key="DiscardTileImageStyle" TargetType="Image" BasedOn="{StaticResource HandTileImageStyle}">
-            <Setter Property="Width" Value="28"/>
+            <Setter Property="Width" Value="22"/>
+        </Style>
+        <!-- 他家（南家・西家・北家）は自分の手牌より小さく表示する -->
+        <Style x:Key="SideTileImageStyle" TargetType="Image" BasedOn="{StaticResource HandTileImageStyle}">
+            <Setter Property="Width" Value="24"/>
+        </Style>
+        <!-- ボタンの既定の枠・背景を消し、牌画像だけをクリック可能にする -->
+        <Style x:Key="FlatTileButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
         </Style>
         <DataTemplate x:Key="HandTileTemplate">
             <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource HandTileImageStyle}"/>
         </DataTemplate>
+        <!-- 東家（人間）の手牌表示を兼ねる。CPU手番中はDiscardCommandがCanExecute=falseになりボタンとして無効化される。 -->
+        <DataTemplate x:Key="DiscardableHandTileTemplate">
+            <Button Style="{StaticResource FlatTileButtonStyle}"
+                    Command="{Binding DataContext.DiscardCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                    CommandParameter="{Binding}">
+                <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource HandTileImageStyle}"/>
+            </Button>
+        </DataTemplate>
         <DataTemplate x:Key="DiscardTileTemplate">
             <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource DiscardTileImageStyle}"/>
         </DataTemplate>
-        <ItemsPanelTemplate x:Key="WrapPanelTemplate">
-            <WrapPanel/>
+        <DataTemplate x:Key="SideHiddenHandTileTemplate">
+            <Image Source="/Assets/Tiles/Back.png" Style="{StaticResource SideTileImageStyle}"/>
+        </DataTemplate>
+        <DataTemplate x:Key="SideDiscardTileTemplate">
+            <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource SideTileImageStyle}"/>
+        </DataTemplate>
+        <ItemsPanelTemplate x:Key="HorizontalStackPanelTemplate">
+            <StackPanel Orientation="Horizontal"/>
         </ItemsPanelTemplate>
     </Window.Resources>
+    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
     <Grid Margin="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
@@ -44,74 +65,58 @@
             <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
 
-        <StackPanel Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" Orientation="Horizontal">
-            <TextBlock Text="{Binding RoundInfoText}" Margin="0,0,16,0"/>
-            <TextBlock Text="{Binding CurrentTurnSeatText}" Margin="0,0,16,0"/>
-            <TextBlock Text="{Binding LiveWallCountText}"/>
+        <!-- 上段中央: 西家（対面） -->
+        <StackPanel Grid.Row="0" Grid.Column="1" HorizontalAlignment="Center" Margin="0,0,0,12">
+            <TextBlock Text="西家" HorizontalAlignment="Center"/>
+            <ItemsControl ItemsSource="{Binding WestConcealedTiles}" ItemTemplate="{StaticResource SideHiddenHandTileTemplate}" ItemsPanel="{StaticResource HorizontalStackPanelTemplate}" HorizontalAlignment="Center"/>
+            <TextBlock Text="{Binding WestMeldsText}" HorizontalAlignment="Center"/>
+            <ItemsControl ItemsSource="{Binding WestDiscardTiles}" ItemTemplate="{StaticResource SideDiscardTileTemplate}" ItemsPanel="{StaticResource HorizontalStackPanelTemplate}" HorizontalAlignment="Center"/>
+            <TextBlock Text="{Binding WestScoreText}" HorizontalAlignment="Center"/>
         </StackPanel>
 
-        <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Text="{Binding ResultText}" Margin="0,8,0,8" FontWeight="Bold"/>
-
-        <TextBlock Grid.Row="2" Grid.Column="0" Text="東家" Margin="0,4,8,4"/>
-        <StackPanel Grid.Row="2" Grid.Column="1">
-            <ItemsControl ItemsSource="{Binding EastConcealedTiles}" ItemTemplate="{StaticResource HandTileTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}"/>
-            <TextBlock Text="{Binding EastMeldsText}"/>
-        </StackPanel>
-        <StackPanel Grid.Row="2" Grid.Column="2" Orientation="Horizontal">
-            <ItemsControl ItemsSource="{Binding EastDiscardTiles}" ItemTemplate="{StaticResource DiscardTileTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}" Width="180" Margin="0,0,8,0"/>
-            <TextBlock Text="{Binding EastScoreText}"/>
-        </StackPanel>
-
-        <TextBlock Grid.Row="3" Grid.Column="0" Text="南家" Margin="0,4,8,4"/>
-        <StackPanel Grid.Row="3" Grid.Column="1">
-            <ItemsControl ItemsSource="{Binding SouthConcealedTiles}" ItemTemplate="{StaticResource HandTileTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}"/>
-            <TextBlock Text="{Binding SouthMeldsText}"/>
-        </StackPanel>
-        <StackPanel Grid.Row="3" Grid.Column="2" Orientation="Horizontal">
-            <ItemsControl ItemsSource="{Binding SouthDiscardTiles}" ItemTemplate="{StaticResource DiscardTileTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}" Width="180" Margin="0,0,8,0"/>
-            <TextBlock Text="{Binding SouthScoreText}"/>
+        <!-- 中段左: 北家（縦積み） -->
+        <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+            <StackPanel HorizontalAlignment="Center" Margin="0,0,8,0">
+                <TextBlock Text="北家" HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding NorthScoreText}" HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding NorthMeldsText}" HorizontalAlignment="Center"/>
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding NorthConcealedTiles}" ItemTemplate="{StaticResource SideHiddenHandTileTemplate}"/>
+            <ItemsControl ItemsSource="{Binding NorthDiscardTiles}" ItemTemplate="{StaticResource SideDiscardTileTemplate}"/>
         </StackPanel>
 
-        <TextBlock Grid.Row="4" Grid.Column="0" Text="西家" Margin="0,4,8,4"/>
-        <StackPanel Grid.Row="4" Grid.Column="1">
-            <ItemsControl ItemsSource="{Binding WestConcealedTiles}" ItemTemplate="{StaticResource HandTileTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}"/>
-            <TextBlock Text="{Binding WestMeldsText}"/>
-        </StackPanel>
-        <StackPanel Grid.Row="4" Grid.Column="2" Orientation="Horizontal">
-            <ItemsControl ItemsSource="{Binding WestDiscardTiles}" ItemTemplate="{StaticResource DiscardTileTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}" Width="180" Margin="0,0,8,0"/>
-            <TextBlock Text="{Binding WestScoreText}"/>
-        </StackPanel>
-
-        <TextBlock Grid.Row="5" Grid.Column="0" Text="北家" Margin="0,4,8,4"/>
-        <StackPanel Grid.Row="5" Grid.Column="1">
-            <ItemsControl ItemsSource="{Binding NorthConcealedTiles}" ItemTemplate="{StaticResource HandTileTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}"/>
-            <TextBlock Text="{Binding NorthMeldsText}"/>
-        </StackPanel>
-        <StackPanel Grid.Row="5" Grid.Column="2" Orientation="Horizontal">
-            <ItemsControl ItemsSource="{Binding NorthDiscardTiles}" ItemTemplate="{StaticResource DiscardTileTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}" Width="180" Margin="0,0,8,0"/>
-            <TextBlock Text="{Binding NorthScoreText}"/>
+        <!-- 中段中央: 場況情報 -->
+        <StackPanel Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <TextBlock Text="{Binding RoundInfoText}" Margin="0,0,16,0"/>
+                <TextBlock Text="{Binding CurrentTurnSeatText}" Margin="0,0,16,0"/>
+                <TextBlock Text="{Binding LiveWallCountText}"/>
+            </StackPanel>
+            <TextBlock Text="{Binding ResultText}" Margin="0,8,0,8" FontWeight="Bold" HorizontalAlignment="Center"/>
+            <Button Content="次へ" Command="{Binding AdvanceCommand}" Padding="12,4" HorizontalAlignment="Center"/>
         </StackPanel>
 
-        <StackPanel Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,12,0,0">
-            <TextBlock Text="打牌を選択:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-            <ItemsControl ItemsSource="{Binding DiscardableTiles}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel/>
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Button Command="{Binding DataContext.DiscardCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                CommandParameter="{Binding}"
-                                Margin="2" Padding="2">
-                            <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource HandTileImageStyle}"/>
-                        </Button>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+        <!-- 中段右: 南家（縦積み） -->
+        <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+            <ItemsControl ItemsSource="{Binding SouthDiscardTiles}" ItemTemplate="{StaticResource SideDiscardTileTemplate}"/>
+            <ItemsControl ItemsSource="{Binding SouthConcealedTiles}" ItemTemplate="{StaticResource SideHiddenHandTileTemplate}"/>
+            <StackPanel HorizontalAlignment="Center" Margin="8,0,0,0">
+                <TextBlock Text="南家" HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding SouthScoreText}" HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding SouthMeldsText}" HorizontalAlignment="Center"/>
+            </StackPanel>
         </StackPanel>
 
-        <Button Grid.Row="7" Grid.Column="0" Content="次へ" Command="{Binding AdvanceCommand}" Margin="0,12,0,0" Padding="12,4" HorizontalAlignment="Left"/>
+        <!-- 下段中央: 東家（人間） -->
+        <StackPanel Grid.Row="2" Grid.Column="1" HorizontalAlignment="Center" Margin="0,12,0,0">
+            <ItemsControl ItemsSource="{Binding EastDiscardTiles}" ItemTemplate="{StaticResource DiscardTileTemplate}" ItemsPanel="{StaticResource HorizontalStackPanelTemplate}" HorizontalAlignment="Center"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <TextBlock Text="東家" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBlock Text="{Binding EastScoreText}" VerticalAlignment="Center"/>
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding EastConcealedTiles}" ItemTemplate="{StaticResource DiscardableHandTileTemplate}" ItemsPanel="{StaticResource HorizontalStackPanelTemplate}" HorizontalAlignment="Center"/>
+            <TextBlock Text="{Binding EastMeldsText}" HorizontalAlignment="Center"/>
+        </StackPanel>
     </Grid>
+    </ScrollViewer>
 </Window>
