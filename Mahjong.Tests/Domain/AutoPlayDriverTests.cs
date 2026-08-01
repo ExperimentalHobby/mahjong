@@ -353,6 +353,122 @@ public class AutoPlayDriverTests
 		Assert.Contains(Seat.West, engine.Winners);
 	}
 
+	/// <summary>
+	/// パス条件: AdvanceUntilDiscardは打牌のみ行い、他家がロン可能な状況でもロンを解決しない
+	/// （Winnersが空のまま、LastDiscardが打牌した牌のまま残る）こと。
+	/// </summary>
+	[Fact]
+	public void AdvanceUntilDiscard_OtherSeatCouldRon_DoesNotResolveRon()
+	{
+		var (engine, driver) = CreateSingleRonScenario();
+
+		driver.AdvanceUntilDiscard(engine);
+
+		Assert.Empty(engine.Winners);
+		Assert.Equal(new Tile(TileSuit.Man, 5), engine.LastDiscard!.Value.Tile);
+	}
+
+	/// <summary>パス条件: AdvanceUntilDiscardの後にResolveRonを呼ぶと、単独ロンが成立すること。</summary>
+	[Fact]
+	public void ResolveRon_AfterAdvanceUntilDiscard_ResolvesSingleRon()
+	{
+		var (engine, driver) = CreateSingleRonScenario();
+		driver.AdvanceUntilDiscard(engine);
+
+		var resolved = driver.ResolveRon(engine);
+
+		Assert.True(resolved);
+		Assert.Equal([Seat.South], engine.Winners);
+	}
+
+	/// <summary>
+	/// パス条件: DetermineAiRonCallersはロン意思のあるAI座席の一覧を返し、engineの状態（Winners）を変更しないこと。
+	/// </summary>
+	[Fact]
+	public void DetermineAiRonCallers_OneSeatWantsRon_ReturnsSeatWithoutMutatingEngine()
+	{
+		var (engine, driver) = CreateSingleRonScenario();
+		driver.AdvanceUntilDiscard(engine);
+
+		var callers = driver.DetermineAiRonCallers(engine);
+
+		Assert.Equal([Seat.South], callers);
+		Assert.Empty(engine.Winners);
+	}
+
+	/// <summary>パス条件: DetermineAiRonCallersは複数家該当時に両方の座席を返すこと（ダブロン相当）。</summary>
+	[Fact]
+	public void DetermineAiRonCallers_MultipleSeatsWantRon_ReturnsAllSeats()
+	{
+		var (engine, driver) = CreateMultipleRonScenario();
+		driver.AdvanceUntilDiscard(engine);
+
+		var callers = driver.DetermineAiRonCallers(engine);
+
+		Assert.Equal(2, callers.Count);
+		Assert.Contains(Seat.South, callers);
+		Assert.Contains(Seat.West, callers);
+		Assert.Empty(engine.Winners);
+	}
+
+	private static (MahjongEngine Engine, AutoPlayDriver Driver) CreateSingleRonScenario()
+	{
+		List<Tile> southTiles =
+		[
+			new Tile(TileSuit.Man, 3), new Tile(TileSuit.Man, 4),
+			new Tile(TileSuit.Man, 6), new Tile(TileSuit.Man, 7), new Tile(TileSuit.Man, 8),
+			new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 3),
+			new Tile(TileSuit.Sou, 1), new Tile(TileSuit.Sou, 1),
+			new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 4), new Tile(TileSuit.Sou, 5),
+		];
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = new Hand(southTiles),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var wall = new Wall(liveWall: [new Tile(TileSuit.Honor, 1)], deadWall: [new Tile(TileSuit.Honor, 2)]);
+		var engine = new MahjongEngine(wall, hands, Seat.East, lastDiscard: null);
+		var strategies = new Dictionary<Seat, IAIStrategy>
+		{
+			[Seat.East] = new StubAIStrategy { ChooseDiscardFunc = _ => new Tile(TileSuit.Man, 5) },
+			[Seat.South] = new StubAIStrategy { ShouldRonFunc = (_, _) => true },
+			[Seat.West] = new StubAIStrategy(),
+			[Seat.North] = new StubAIStrategy(),
+		};
+		return (engine, new AutoPlayDriver(strategies));
+	}
+
+	private static (MahjongEngine Engine, AutoPlayDriver Driver) CreateMultipleRonScenario()
+	{
+		List<Tile> tenpaiOnManFiveTiles =
+		[
+			new Tile(TileSuit.Man, 3), new Tile(TileSuit.Man, 4),
+			new Tile(TileSuit.Man, 6), new Tile(TileSuit.Man, 7), new Tile(TileSuit.Man, 8),
+			new Tile(TileSuit.Pin, 1), new Tile(TileSuit.Pin, 2), new Tile(TileSuit.Pin, 3),
+			new Tile(TileSuit.Sou, 1), new Tile(TileSuit.Sou, 1),
+			new Tile(TileSuit.Sou, 3), new Tile(TileSuit.Sou, 4), new Tile(TileSuit.Sou, 5),
+		];
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = new Hand(tenpaiOnManFiveTiles),
+			[Seat.West] = new Hand(tenpaiOnManFiveTiles),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var wall = new Wall(liveWall: [new Tile(TileSuit.Honor, 1)], deadWall: [new Tile(TileSuit.Honor, 2)]);
+		var engine = new MahjongEngine(wall, hands, Seat.East, lastDiscard: null);
+		var strategies = new Dictionary<Seat, IAIStrategy>
+		{
+			[Seat.East] = new StubAIStrategy { ChooseDiscardFunc = _ => new Tile(TileSuit.Man, 5) },
+			[Seat.South] = new StubAIStrategy { ShouldRonFunc = (_, _) => true },
+			[Seat.West] = new StubAIStrategy { ShouldRonFunc = (_, _) => true },
+			[Seat.North] = new StubAIStrategy(),
+		};
+		return (engine, new AutoPlayDriver(strategies));
+	}
+
 	/// <summary>パス条件: 局が既に終了している状態で呼び出した場合、InvalidOperationExceptionを投げること。</summary>
 	[Fact]
 	public void AdvanceOneTurn_HandAlreadyEnded_ThrowsInvalidOperationException()

@@ -280,6 +280,27 @@ public class GameViewModelTests
 		Assert.Null(exception);
 	}
 
+	/// <summary>パス条件: コンストラクタ直後（ロン宣言可能な状況でない）、RonCommand.CanExecute()がfalseであること。</summary>
+	[Fact]
+	public void RonCommand_InitialState_CanExecuteReturnsFalse()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+
+		Assert.False(viewModel.RonCommand.CanExecute(null));
+	}
+
+	/// <summary>パス条件: ロン宣言可能でない状態でRonCommand.Executeを呼んでも例外を投げず、Winnersが変化しないこと。</summary>
+	[Fact]
+	public void RonCommand_NotAvailable_ExecuteDoesNotThrowAndDoesNotWin()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+
+		var exception = Record.Exception(() => viewModel.RonCommand.Execute(null));
+
+		Assert.Null(exception);
+		Assert.Equal("", viewModel.ResultText);
+	}
+
 	/// <summary>
 	/// パス条件: 人間の手番中（本来AdvanceCommandは無効）にExecuteを直接呼んでも例外を投げないこと
 	/// （CanExecuteのUI側の再判定タイミングに関わらず、実行本体側でも人間の手番中は何もしないよう防御する）。
