@@ -38,6 +38,10 @@ dotnet test Mahjong.Tests/Mahjong.Tests.csproj --configuration Release
 - Gitleaks によるシークレット検出
 - 週次の NuGet 脆弱パッケージ監査
 
+## 素材について
+
+牌画像（`Mahjong.Wpf/Assets/Tiles/`）は [FluffyStuff/riichi-mahjong-tiles](https://github.com/FluffyStuff/riichi-mahjong-tiles)（Public Domain / CC0-1.0）を使用しています。
+
 ## ライセンス
 
 [MIT License](LICENSE)

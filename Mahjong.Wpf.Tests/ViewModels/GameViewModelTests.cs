@@ -201,4 +201,26 @@ public class GameViewModelTests
 		Assert.True(viewModel.IsHumanTurn);
 		Assert.Equal(14, viewModel.DiscardableTiles.Count);
 	}
+
+	/// <summary>パス条件: コンストラクタ直後、SouthConcealedTilesが配牌枚数（13枚）であること（南家はまだツモっていないため）。</summary>
+	[Fact]
+	public void SouthConcealedTiles_Initially_Has13Tiles()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+
+		Assert.Equal(13, viewModel.SouthConcealedTiles.Count);
+	}
+
+	/// <summary>パス条件: 東家が打牌すると、EastConcealedTilesとEastDiscardTilesがHandsの内容と一致すること。</summary>
+	[Fact]
+	public void DiscardCommand_Execute_UpdatesEastConcealedAndDiscardTiles()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+		var discardedTile = viewModel.DiscardableTiles[0];
+
+		viewModel.DiscardCommand.Execute(discardedTile);
+
+		Assert.Equal(13, viewModel.EastConcealedTiles.Count);
+		Assert.Equal([discardedTile], viewModel.EastDiscardTiles);
+	}
 }
