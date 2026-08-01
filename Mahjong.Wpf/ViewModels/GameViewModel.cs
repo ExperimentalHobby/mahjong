@@ -5,11 +5,16 @@ using Mahjong.Core.Domain;
 namespace Mahjong.Wpf.ViewModels;
 
 /// <summary>
-/// 対局画面のViewModel。全座席をCPU AIが自動進行する観戦専用（表示のみ）の画面にバインドする。
-/// AI・乱数の生成はコンストラクタインジェクションで受け取り、テスト時はFakeに差し替え可能にする。
+/// 対局画面のViewModel。東家を人間プレイヤーとし、南家・西家・北家はCPU AIが自動進行する。
+/// 人間側は現時点では打牌の選択のみ対象（リーチ・ツモ・カン・九種九牌・鳴き・ロンは対象外、
+/// 常に見送り扱いになる）。AI・乱数の生成はコンストラクタインジェクションで受け取り、
+/// テスト時はFakeに差し替え可能にする。
 /// </summary>
 public sealed class GameViewModel : ViewModelBase
 {
+	/// <summary>人間プレイヤーが担当する座席。</summary>
+	private const Seat HumanSeat = Seat.East;
+
 	private readonly Func<AIDifficulty, Random, IAIStrategy> _createAIStrategy;
 	private readonly Random _random;
 	private readonly AutoPlayDriver _autoPlayDriver;
@@ -19,6 +24,8 @@ public sealed class GameViewModel : ViewModelBase
 	private string _currentTurnSeatText = "";
 	private string _liveWallCountText = "";
 	private string _resultText = "";
+	private bool _isHumanTurn;
+	private IReadOnlyList<Tile> _discardableTiles = [];
 	private string _eastHandText = "";
 	private string _eastDiscardsText = "";
 	private string _eastScoreText = "";
@@ -42,19 +49,27 @@ public sealed class GameViewModel : ViewModelBase
 		_random = random ?? new Random();
 		_match = MahjongMatch.Start(_random);
 
-		var strategies = Enum.GetValues<Seat>()
-			.ToDictionary(seat => seat, seat => CreateAIStrategy(AIDifficulty.Normal, _random));
+		var strategies = Enum.GetValues<Seat>().ToDictionary(
+			seat => seat,
+			seat => seat == HumanSeat
+				? (IAIStrategy)new PassiveHumanPlaceholderStrategy()
+				: CreateAIStrategy(AIDifficulty.Normal, _random));
 		_autoPlayDriver = new AutoPlayDriver(strategies);
 
-		AdvanceCommand = new RelayCommand(Advance, () => !_match.IsMatchOver);
+		AdvanceCommand = new RelayCommand(Advance, () => !_match.IsMatchOver && _match.CurrentEngine.CurrentTurn != HumanSeat);
+		DiscardCommand = new RelayCommand<Tile>(Discard, _ => IsHumanTurn);
+		DrawForHumanIfNeeded();
 		RefreshProperties();
 	}
 
 	/// <summary>注入されたAI生成デリゲートを使って、指定した難易度のCPU戦略を生成する。</summary>
 	internal IAIStrategy CreateAIStrategy(AIDifficulty difficulty, Random random) => _createAIStrategy(difficulty, random);
 
-	/// <summary>局・手番を1つ進めるコマンド。局が終了していれば次局へ進める。</summary>
+	/// <summary>局・手番を1つ進めるコマンド。局が終了していれば次局へ進める。人間の手番中は実行できない。</summary>
 	public ICommand AdvanceCommand { get; }
+
+	/// <summary>人間プレイヤーが牌を選んで打牌するコマンド。人間の手番中のみ実行できる。</summary>
+	public ICommand DiscardCommand { get; }
 
 	/// <summary>場風・局数・本場数の表示（例: 「東1局 0本場」）。</summary>
 	public string RoundInfoText { get => _roundInfoText; private set => SetField(ref _roundInfoText, value); }
@@ -67,6 +82,12 @@ public sealed class GameViewModel : ViewModelBase
 
 	/// <summary>和了・流局・半荘終了時のメッセージ。通常は空文字。</summary>
 	public string ResultText { get => _resultText; private set => SetField(ref _resultText, value); }
+
+	/// <summary>現在の手番が人間プレイヤー（東家）かどうか。</summary>
+	public bool IsHumanTurn { get => _isHumanTurn; private set => SetField(ref _isHumanTurn, value); }
+
+	/// <summary>人間プレイヤーの手番中、打牌として選べる牌の一覧。手番でない場合は空。</summary>
+	public IReadOnlyList<Tile> DiscardableTiles { get => _discardableTiles; private set => SetField(ref _discardableTiles, value); }
 
 	/// <summary>東家の手牌・副露の表示。</summary>
 	public string EastHandText { get => _eastHandText; private set => SetField(ref _eastHandText, value); }
@@ -116,7 +137,29 @@ public sealed class GameViewModel : ViewModelBase
 			_autoPlayDriver.AdvanceOneTurn(engine);
 		}
 
+		DrawForHumanIfNeeded();
 		RefreshProperties();
+	}
+
+	private void Discard(Tile tile)
+	{
+		_match.CurrentEngine.Discard(tile);
+		DrawForHumanIfNeeded();
+		RefreshProperties();
+	}
+
+	/// <summary>
+	/// 手番が人間プレイヤー（<see cref="HumanSeat"/>）に回ってきており、まだツモ牌が無ければツモる
+	/// （人間が打牌を選べる状態を自動的に整える）。
+	/// </summary>
+	private void DrawForHumanIfNeeded()
+	{
+		var engine = _match.CurrentEngine;
+		if (engine.Winners.Count == 0 && !engine.IsMidHandDraw && !engine.IsExhaustiveDraw &&
+			engine.CurrentTurn == HumanSeat && !engine.Hands[HumanSeat].HasPendingTile)
+		{
+			engine.DrawForCurrentPlayer();
+		}
 	}
 
 	private void RefreshProperties()
@@ -126,6 +169,8 @@ public sealed class GameViewModel : ViewModelBase
 		CurrentTurnSeatText = $"現在の手番: {ToSeatName(engine.CurrentTurn)}";
 		LiveWallCountText = $"残り牌: {engine.LiveWallCount}枚";
 		ResultText = BuildResultText(engine);
+		IsHumanTurn = engine.CurrentTurn == HumanSeat && engine.Hands[HumanSeat].HasPendingTile;
+		DiscardableTiles = IsHumanTurn ? engine.Hands[HumanSeat].ConcealedTiles : [];
 
 		EastHandText = BuildHandText(engine.Hands[Seat.East]);
 		EastDiscardsText = BuildDiscardsText(engine.Hands[Seat.East]);
@@ -188,4 +233,24 @@ public sealed class GameViewModel : ViewModelBase
 		Seat.North => "北",
 		_ => throw new InvalidOperationException($"未知のSeatです: {seat}"),
 	};
+
+	/// <summary>
+	/// 人間プレイヤーの座席分の<see cref="IAIStrategy"/>エントリを埋めるためのプレースホルダー。
+	/// <see cref="AutoPlayDriver"/>は全座席分の戦略を必要とするが（他家のロン判定で参照するため）、
+	/// 人間の手番自体は<see cref="AutoPlayDriver"/>に渡さないため、打牌・ツモ等の選択が実際に
+	/// 呼ばれることはない。ロン判定のみ常に見送る。
+	/// </summary>
+	private sealed class PassiveHumanPlaceholderStrategy : IAIStrategy
+	{
+		public Tile ChooseDiscard(MahjongEngine engine) => throw new NotSupportedException();
+		public Tile? ChooseRiichiTile(MahjongEngine engine) => null;
+		public Tile? ChooseClosedKanTile(MahjongEngine engine) => null;
+		public Tile? ChooseAddedKanTile(MahjongEngine engine) => null;
+		public bool ShouldTsumo(MahjongEngine engine) => false;
+		public bool ShouldDeclareKyuushuKyuuhai(MahjongEngine engine) => false;
+		public (Tile HandTile1, Tile HandTile2)? ChoosePonTiles(MahjongEngine engine, Seat caller) => null;
+		public (Tile HandTile1, Tile HandTile2)? ChooseChiTiles(MahjongEngine engine, Seat caller) => null;
+		public (Tile HandTile1, Tile HandTile2, Tile HandTile3)? ChooseOpenKanTiles(MahjongEngine engine, Seat caller) => null;
+		public bool ShouldRon(MahjongEngine engine, Seat caller) => false;
+	}
 }

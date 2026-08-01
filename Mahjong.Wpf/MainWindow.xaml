@@ -15,6 +15,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto"/>
@@ -58,6 +59,25 @@
             <TextBlock Text="{Binding NorthScoreText}"/>
         </StackPanel>
 
-        <Button Grid.Row="6" Grid.Column="0" Content="次へ" Command="{Binding AdvanceCommand}" Margin="0,12,0,0" Padding="12,4" HorizontalAlignment="Left"/>
+        <StackPanel Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,12,0,0">
+            <TextBlock Text="打牌を選択:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <ItemsControl ItemsSource="{Binding DiscardableTiles}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Content="{Binding}"
+                                Command="{Binding DataContext.DiscardCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                CommandParameter="{Binding}"
+                                Margin="2" Padding="6,2"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+
+        <Button Grid.Row="7" Grid.Column="0" Content="次へ" Command="{Binding AdvanceCommand}" Margin="0,12,0,0" Padding="12,4" HorizontalAlignment="Left"/>
     </Grid>
 </Window>
