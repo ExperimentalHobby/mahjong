@@ -16,11 +16,15 @@
             <Setter Property="Stretch" Value="Uniform"/>
         </Style>
         <Style x:Key="DiscardTileImageStyle" TargetType="Image" BasedOn="{StaticResource HandTileImageStyle}">
-            <Setter Property="Width" Value="22"/>
+            <Setter Property="Width" Value="30"/>
         </Style>
-        <!-- 他家（南家・西家・北家）は自分の手牌より小さく表示する -->
+        <!-- 他家（南家・西家・北家）の伏せ牌は自分の手牌より小さく表示する -->
         <Style x:Key="SideTileImageStyle" TargetType="Image" BasedOn="{StaticResource HandTileImageStyle}">
             <Setter Property="Width" Value="24"/>
+        </Style>
+        <!-- 他家の捨て牌は伏せ牌より大きく、自分の捨て牌と同じ大きさで表示する -->
+        <Style x:Key="SideDiscardTileImageStyle" TargetType="Image" BasedOn="{StaticResource HandTileImageStyle}">
+            <Setter Property="Width" Value="30"/>
         </Style>
         <!-- ボタンの既定の枠・背景を消し、牌画像だけをクリック可能にする -->
         <Style x:Key="FlatTileButtonStyle" TargetType="Button">
@@ -47,7 +51,23 @@
             <Image Source="/Assets/Tiles/Back.png" Style="{StaticResource SideTileImageStyle}"/>
         </DataTemplate>
         <DataTemplate x:Key="SideDiscardTileTemplate">
-            <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource SideTileImageStyle}"/>
+            <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource SideDiscardTileImageStyle}"/>
+        </DataTemplate>
+        <!-- 北家（左）の捨て牌用: 縦積みの列に合わせて牌を90度回転させて表示する -->
+        <DataTemplate x:Key="RotatedSideDiscardTileTemplate">
+            <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource SideDiscardTileImageStyle}">
+                <Image.LayoutTransform>
+                    <RotateTransform Angle="90"/>
+                </Image.LayoutTransform>
+            </Image>
+        </DataTemplate>
+        <!-- 南家（右）の捨て牌用: 北家とは逆向きに270度回転させて表示する -->
+        <DataTemplate x:Key="ReverseRotatedSideDiscardTileTemplate">
+            <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource SideDiscardTileImageStyle}">
+                <Image.LayoutTransform>
+                    <RotateTransform Angle="270"/>
+                </Image.LayoutTransform>
+            </Image>
         </DataTemplate>
         <ItemsPanelTemplate x:Key="HorizontalStackPanelTemplate">
             <StackPanel Orientation="Horizontal"/>
@@ -55,6 +75,10 @@
         <!-- 捨て牌（河）用: 実際の麻雀と同様、6枚ごとに折り返す -->
         <ItemsPanelTemplate x:Key="RiverWrapPanelTemplate">
             <WrapPanel/>
+        </ItemsPanelTemplate>
+        <!-- 北家・南家（左右）の捨て牌用: 縦に積んでから隣の列へ折り返す -->
+        <ItemsPanelTemplate x:Key="VerticalRiverWrapPanelTemplate">
+            <WrapPanel Orientation="Vertical"/>
         </ItemsPanelTemplate>
     </Window.Resources>
     <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
@@ -75,7 +99,7 @@
             <TextBlock Text="西家" HorizontalAlignment="Center"/>
             <ItemsControl ItemsSource="{Binding WestConcealedTiles}" ItemTemplate="{StaticResource SideHiddenHandTileTemplate}" ItemsPanel="{StaticResource HorizontalStackPanelTemplate}" HorizontalAlignment="Center"/>
             <TextBlock Text="{Binding WestMeldsText}" HorizontalAlignment="Center"/>
-            <ItemsControl ItemsSource="{Binding WestDiscardTiles}" ItemTemplate="{StaticResource SideDiscardTileTemplate}" ItemsPanel="{StaticResource RiverWrapPanelTemplate}" Width="150" HorizontalAlignment="Center"/>
+            <ItemsControl ItemsSource="{Binding WestDiscardTiles}" ItemTemplate="{StaticResource SideDiscardTileTemplate}" ItemsPanel="{StaticResource RiverWrapPanelTemplate}" Width="192" HorizontalAlignment="Center"/>
             <TextBlock Text="{Binding WestScoreText}" HorizontalAlignment="Center"/>
         </StackPanel>
 
@@ -87,7 +111,7 @@
                 <TextBlock Text="{Binding NorthMeldsText}" HorizontalAlignment="Center"/>
             </StackPanel>
             <ItemsControl ItemsSource="{Binding NorthConcealedTiles}" ItemTemplate="{StaticResource SideHiddenHandTileTemplate}"/>
-            <ItemsControl ItemsSource="{Binding NorthDiscardTiles}" ItemTemplate="{StaticResource SideDiscardTileTemplate}" ItemsPanel="{StaticResource RiverWrapPanelTemplate}" Width="150"/>
+            <ItemsControl ItemsSource="{Binding NorthDiscardTiles}" ItemTemplate="{StaticResource RotatedSideDiscardTileTemplate}" ItemsPanel="{StaticResource VerticalRiverWrapPanelTemplate}" Height="192"/>
         </StackPanel>
 
         <!-- 中段中央: 場況情報 -->
@@ -103,7 +127,7 @@
 
         <!-- 中段右: 南家（縦積み） -->
         <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-            <ItemsControl ItemsSource="{Binding SouthDiscardTiles}" ItemTemplate="{StaticResource SideDiscardTileTemplate}" ItemsPanel="{StaticResource RiverWrapPanelTemplate}" Width="150"/>
+            <ItemsControl ItemsSource="{Binding SouthDiscardTiles}" ItemTemplate="{StaticResource ReverseRotatedSideDiscardTileTemplate}" ItemsPanel="{StaticResource VerticalRiverWrapPanelTemplate}" Height="192"/>
             <ItemsControl ItemsSource="{Binding SouthConcealedTiles}" ItemTemplate="{StaticResource SideHiddenHandTileTemplate}"/>
             <StackPanel HorizontalAlignment="Center" Margin="8,0,0,0">
                 <TextBlock Text="南家" HorizontalAlignment="Center"/>
@@ -114,7 +138,7 @@
 
         <!-- 下段中央: 東家（人間） -->
         <StackPanel Grid.Row="2" Grid.Column="1" HorizontalAlignment="Center" Margin="0,12,0,0">
-            <ItemsControl ItemsSource="{Binding EastDiscardTiles}" ItemTemplate="{StaticResource DiscardTileTemplate}" ItemsPanel="{StaticResource RiverWrapPanelTemplate}" Width="264" HorizontalAlignment="Center"/>
+            <ItemsControl ItemsSource="{Binding EastDiscardTiles}" ItemTemplate="{StaticResource DiscardTileTemplate}" ItemsPanel="{StaticResource RiverWrapPanelTemplate}" Width="352" HorizontalAlignment="Center"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                 <TextBlock Text="東家" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <TextBlock Text="{Binding EastScoreText}" VerticalAlignment="Center" Margin="0,0,8,0"/>
