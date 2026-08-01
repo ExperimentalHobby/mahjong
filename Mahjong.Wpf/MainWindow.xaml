@@ -143,7 +143,8 @@
                 <TextBlock Text="東家" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <TextBlock Text="{Binding EastScoreText}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <Button Content="ツモ" Command="{Binding TsumoCommand}" Padding="8,2" Margin="0,0,4,0"/>
-                <Button Content="ロン" Command="{Binding RonCommand}" Padding="8,2"/>
+                <Button Content="ロン" Command="{Binding RonCommand}" Padding="8,2" Margin="0,0,4,0"/>
+                <Button Content="ポン" Command="{Binding PonCommand}" Padding="8,2"/>
             </StackPanel>
             <ItemsControl ItemsSource="{Binding EastConcealedTiles}" ItemTemplate="{StaticResource DiscardableHandTileTemplate}" ItemsPanel="{StaticResource HorizontalStackPanelTemplate}" HorizontalAlignment="Center"/>
             <TextBlock Text="{Binding EastMeldsText}" HorizontalAlignment="Center"/>

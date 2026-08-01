@@ -6,7 +6,7 @@ namespace Mahjong.Wpf.ViewModels;
 
 /// <summary>
 /// 対局画面のViewModel。東家を人間プレイヤーとし、南家・西家・北家はCPU AIが自動進行する。
-/// 人間側は打牌・ツモ・ロンの選択が対象（リーチ・カン・九種九牌・鳴きは対象外、常に見送り扱いになる）。
+/// 人間側は打牌・ツモ・ロン・ポンの選択が対象（リーチ・カン・九種九牌・チーは対象外、常に見送り扱いになる）。
 /// AI・乱数の生成はコンストラクタインジェクションで受け取り、テスト時はFakeに差し替え可能にする。
 /// </summary>
 public sealed class GameViewModel : ViewModelBase
@@ -22,6 +22,7 @@ public sealed class GameViewModel : ViewModelBase
 	private readonly RelayCommand<Tile> _discardCommand;
 	private readonly RelayCommand _tsumoCommand;
 	private readonly RelayCommand _ronCommand;
+	private readonly RelayCommand _ponCommand;
 	private IReadOnlyList<Seat> _pendingAiRonCallers = [];
 
 	private string _roundInfoText = "";
@@ -31,6 +32,7 @@ public sealed class GameViewModel : ViewModelBase
 	private string _advanceButtonText = "次へ";
 	private bool _isHumanTurn;
 	private bool _isHumanRonAvailable;
+	private bool _isHumanPonAvailable;
 	private IReadOnlyList<Tile> _discardableTiles = [];
 	private IReadOnlyList<Tile> _eastConcealedTiles = [];
 	private string _eastMeldsText = "";
@@ -70,6 +72,7 @@ public sealed class GameViewModel : ViewModelBase
 		_discardCommand = new RelayCommand<Tile>(Discard, _ => IsHumanTurn);
 		_tsumoCommand = new RelayCommand(Tsumo, () => IsHumanTurn && _match.CurrentEngine.CanTsumo());
 		_ronCommand = new RelayCommand(Ron, () => IsHumanRonAvailable);
+		_ponCommand = new RelayCommand(Pon, () => IsHumanPonAvailable);
 		DrawForHumanIfNeeded();
 		RefreshProperties();
 	}
@@ -88,6 +91,9 @@ public sealed class GameViewModel : ViewModelBase
 
 	/// <summary>人間プレイヤーがロン和了を宣言するコマンド。<see cref="IsHumanRonAvailable"/>のときのみ実行できる。</summary>
 	public ICommand RonCommand => _ronCommand;
+
+	/// <summary>人間プレイヤーがポンを宣言するコマンド。<see cref="IsHumanPonAvailable"/>のときのみ実行できる。</summary>
+	public ICommand PonCommand => _ponCommand;
 
 	/// <summary>場風・局数・本場数の表示（例: 「東1局 0本場」）。</summary>
 	public string RoundInfoText { get => _roundInfoText; private set => SetField(ref _roundInfoText, value); }
@@ -112,6 +118,12 @@ public sealed class GameViewModel : ViewModelBase
 	/// この状態の間、<see cref="AdvanceCommand"/>を実行すると宣言を見送ったものとして扱われる。
 	/// </summary>
 	public bool IsHumanRonAvailable { get => _isHumanRonAvailable; private set => SetField(ref _isHumanRonAvailable, value); }
+
+	/// <summary>
+	/// 人間プレイヤーが直前の他家の打牌に対してポンを宣言できるかどうか。
+	/// この状態の間、<see cref="AdvanceCommand"/>を実行すると宣言を見送ったものとして扱われる。
+	/// </summary>
+	public bool IsHumanPonAvailable { get => _isHumanPonAvailable; private set => SetField(ref _isHumanPonAvailable, value); }
 
 	/// <summary>人間プレイヤーの手番中、打牌として選べる牌の一覧。手番でない場合は空。</summary>
 	public IReadOnlyList<Tile> DiscardableTiles { get => _discardableTiles; private set => SetField(ref _discardableTiles, value); }
@@ -184,6 +196,14 @@ public sealed class GameViewModel : ViewModelBase
 			return;
 		}
 
+		if (IsHumanPonAvailable)
+		{
+			IsHumanPonAvailable = false;
+			DrawForHumanIfNeeded();
+			RefreshProperties();
+			return;
+		}
+
 		var engine = _match.CurrentEngine;
 		if (engine.Winners.Count > 0 || engine.IsMidHandDraw || engine.IsExhaustiveDraw)
 		{
@@ -201,6 +221,13 @@ public sealed class GameViewModel : ViewModelBase
 			}
 
 			_autoPlayDriver.ResolveRon(engine);
+
+			if (engine.Winners.Count == 0 && engine.CanPon(HumanSeat))
+			{
+				IsHumanPonAvailable = true;
+				RefreshProperties();
+				return;
+			}
 		}
 
 		DrawForHumanIfNeeded();
@@ -243,6 +270,24 @@ public sealed class GameViewModel : ViewModelBase
 		RefreshProperties();
 	}
 
+	private void Pon()
+	{
+		if (!IsHumanPonAvailable)
+		{
+			return;
+		}
+
+		var engine = _match.CurrentEngine;
+		var claimedTile = engine.LastDiscard!.Value.Tile;
+		var handTiles = engine.Hands[HumanSeat].ConcealedTiles
+			.Where(tile => tile.Suit == claimedTile.Suit && tile.Rank == claimedTile.Rank)
+			.Take(2)
+			.ToList();
+		engine.CallPon(HumanSeat, handTiles[0], handTiles[1]);
+		IsHumanPonAvailable = false;
+		RefreshProperties();
+	}
+
 	/// <summary>
 	/// 保留していた他家のロン判定を解決する。<paramref name="declareHumanRon"/>が<c>true</c>の場合は
 	/// 人間の座席も加えて<see cref="MahjongEngine.CallRon(IReadOnlyList{Seat})"/>を呼ぶ
@@ -281,7 +326,7 @@ public sealed class GameViewModel : ViewModelBase
 		CurrentTurnSeatText = $"現在の手番: {ToSeatName(engine.CurrentTurn)}";
 		LiveWallCountText = $"残り牌: {engine.LiveWallCount}枚";
 		ResultText = BuildResultText(engine);
-		AdvanceButtonText = IsHumanRonAvailable ? "見送る" : "次へ";
+		AdvanceButtonText = IsHumanRonAvailable || IsHumanPonAvailable ? "見送る" : "次へ";
 		IsHumanTurn = engine.Winners.Count == 0 && !engine.IsMidHandDraw && !engine.IsExhaustiveDraw &&
 			engine.CurrentTurn == HumanSeat && engine.Hands[HumanSeat].HasPendingTile;
 		DiscardableTiles = IsHumanTurn ? [.. engine.Hands[HumanSeat].ConcealedTiles] : [];
@@ -310,6 +355,7 @@ public sealed class GameViewModel : ViewModelBase
 		_discardCommand.RaiseCanExecuteChanged();
 		_tsumoCommand.RaiseCanExecuteChanged();
 		_ronCommand.RaiseCanExecuteChanged();
+		_ponCommand.RaiseCanExecuteChanged();
 	}
 
 	private string BuildResultText(MahjongEngine engine)
