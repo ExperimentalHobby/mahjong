@@ -31,4 +31,16 @@ public class RelayCommandTests
 
 		Assert.Equal(1, callCount);
 	}
+
+	/// <summary>パス条件: Execute実行でCommandParameterがそのままexecuteデリゲートに渡されること。</summary>
+	[Fact]
+	public void GenericExecute_Invoked_PassesParameterToExecuteDelegate()
+	{
+		var received = "";
+		var command = new RelayCommand<string>(value => received = value);
+
+		command.Execute("5m");
+
+		Assert.Equal("5m", received);
+	}
 }

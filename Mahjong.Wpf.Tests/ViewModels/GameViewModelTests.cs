@@ -76,11 +76,19 @@ public class GameViewModelTests
 		public bool ShouldRon(MahjongEngine engine, Seat caller) => false;
 	}
 
+	/// <summary>パス条件: 人間（東家）の打牌を済ませ、CPU（南家）の手番にした状態のViewModelを返す。</summary>
+	private static GameViewModel CreateViewModelWithHumanTurnCompleted()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+		viewModel.DiscardCommand.Execute(viewModel.DiscardableTiles[0]);
+		return viewModel;
+	}
+
 	/// <summary>パス条件: AdvanceCommand実行後、LiveWallCountTextの残り枚数が1減ること。</summary>
 	[Fact]
 	public void AdvanceCommand_Execute_DecreasesLiveWallCountByOne()
 	{
-		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+		var viewModel = CreateViewModelWithHumanTurnCompleted();
 		var before = ExtractWallCount(viewModel.LiveWallCountText);
 
 		viewModel.AdvanceCommand.Execute(null);
@@ -89,22 +97,22 @@ public class GameViewModelTests
 		Assert.Equal(before - 1, after);
 	}
 
-	/// <summary>パス条件: AdvanceCommand実行後、CurrentTurnSeatTextが次の座席（南家）に変わること。</summary>
+	/// <summary>パス条件: AdvanceCommand実行後、CurrentTurnSeatTextが次の座席（西家）に変わること。</summary>
 	[Fact]
 	public void AdvanceCommand_Execute_AdvancesCurrentTurnSeat()
 	{
-		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+		var viewModel = CreateViewModelWithHumanTurnCompleted();
 
 		viewModel.AdvanceCommand.Execute(null);
 
-		Assert.Equal("現在の手番: 南家", viewModel.CurrentTurnSeatText);
+		Assert.Equal("現在の手番: 西家", viewModel.CurrentTurnSeatText);
 	}
 
 	/// <summary>パス条件: AdvanceCommand実行でいずれかのプロパティについてPropertyChangedが発火すること。</summary>
 	[Fact]
 	public void AdvanceCommand_Execute_RaisesPropertyChanged()
 	{
-		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+		var viewModel = CreateViewModelWithHumanTurnCompleted();
 		var raisedPropertyNames = new List<string?>();
 		viewModel.PropertyChanged += (_, e) => raisedPropertyNames.Add(e.PropertyName);
 
@@ -113,15 +121,84 @@ public class GameViewModelTests
 		Assert.Contains(nameof(GameViewModel.CurrentTurnSeatText), raisedPropertyNames);
 	}
 
-	/// <summary>パス条件: 半荘継続中はAdvanceCommand.CanExecute()がtrueであること。</summary>
+	/// <summary>パス条件: CPUの手番中はAdvanceCommand.CanExecute()がtrueであること。</summary>
 	[Fact]
-	public void AdvanceCommand_MatchInProgress_CanExecuteReturnsTrue()
+	public void AdvanceCommand_CpuTurnInProgress_CanExecuteReturnsTrue()
 	{
-		var viewModel = new GameViewModel(random: new Random(1));
+		var viewModel = CreateViewModelWithHumanTurnCompleted();
 
 		Assert.True(viewModel.AdvanceCommand.CanExecute(null));
 	}
 
+	/// <summary>パス条件: 人間の手番中はAdvanceCommand.CanExecute()がfalseであること。</summary>
+	[Fact]
+	public void AdvanceCommand_HumanTurnInProgress_CanExecuteReturnsFalse()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+
+		Assert.False(viewModel.AdvanceCommand.CanExecute(null));
+	}
+
 	private static int ExtractWallCount(string liveWallCountText) =>
 		int.Parse(liveWallCountText.Replace("残り牌: ", "").Replace("枚", ""));
+
+	/// <summary>パス条件: コンストラクタ直後、IsHumanTurnがtrueであること（配牌の東家が最初の手番のため）。</summary>
+	[Fact]
+	public void IsHumanTurn_Initially_ReturnsTrue()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+
+		Assert.True(viewModel.IsHumanTurn);
+	}
+
+	/// <summary>パス条件: コンストラクタ直後、DiscardableTilesが14枚（配牌13+自動ツモ1）であること。</summary>
+	[Fact]
+	public void DiscardableTiles_Initially_Has14Tiles()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+
+		Assert.Equal(14, viewModel.DiscardableTiles.Count);
+	}
+
+	/// <summary>パス条件: DiscardCommand実行後、指定した牌がDiscardableTilesから消え、CurrentTurnSeatTextが南家になること。</summary>
+	[Fact]
+	public void DiscardCommand_Execute_RemovesTileAndAdvancesTurnToSouth()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+		var discardedTile = viewModel.DiscardableTiles[0];
+
+		viewModel.DiscardCommand.Execute(discardedTile);
+
+		Assert.Equal("現在の手番: 南家", viewModel.CurrentTurnSeatText);
+		Assert.False(viewModel.IsHumanTurn);
+		Assert.Empty(viewModel.DiscardableTiles);
+	}
+
+	/// <summary>パス条件: DiscardCommand実行後、AdvanceCommand.CanExecute()がtrueになること。</summary>
+	[Fact]
+	public void DiscardCommand_Execute_EnablesAdvanceCommand()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+
+		viewModel.DiscardCommand.Execute(viewModel.DiscardableTiles[0]);
+
+		Assert.True(viewModel.AdvanceCommand.CanExecute(null));
+	}
+
+	/// <summary>
+	/// パス条件: 人間が打牌した後、CPU3人分AdvanceCommandを実行して一巡させると、再びIsHumanTurnがtrueに戻り、
+	/// DiscardableTilesが14枚に自動補充されていること（自動ツモの確認）。
+	/// </summary>
+	[Fact]
+	public void AdvanceCommand_AfterFullRotation_ReturnsToHumanTurnWithFourteenTiles()
+	{
+		var viewModel = CreateViewModelWithHumanTurnCompleted();
+
+		viewModel.AdvanceCommand.Execute(null);
+		viewModel.AdvanceCommand.Execute(null);
+		viewModel.AdvanceCommand.Execute(null);
+
+		Assert.True(viewModel.IsHumanTurn);
+		Assert.Equal(14, viewModel.DiscardableTiles.Count);
+	}
 }
