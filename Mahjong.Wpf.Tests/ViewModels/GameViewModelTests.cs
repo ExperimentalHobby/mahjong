@@ -301,6 +301,28 @@ public class GameViewModelTests
 		Assert.Equal("", viewModel.ResultText);
 	}
 
+	/// <summary>パス条件: コンストラクタ直後（ポン宣言可能な状況でない）、PonCommand.CanExecute()がfalseであること。</summary>
+	[Fact]
+	public void PonCommand_InitialState_CanExecuteReturnsFalse()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+
+		Assert.False(viewModel.PonCommand.CanExecute(null));
+	}
+
+	/// <summary>パス条件: ポン宣言可能でない状態でPonCommand.Executeを呼んでも例外を投げず、東家の手牌枚数が変化しないこと。</summary>
+	[Fact]
+	public void PonCommand_NotAvailable_ExecuteDoesNotThrowAndHandUnchanged()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+		var concealedCountBefore = viewModel.EastConcealedTiles.Count;
+
+		var exception = Record.Exception(() => viewModel.PonCommand.Execute(null));
+
+		Assert.Null(exception);
+		Assert.Equal(concealedCountBefore, viewModel.EastConcealedTiles.Count);
+	}
+
 	/// <summary>
 	/// パス条件: 人間の手番中（本来AdvanceCommandは無効）にExecuteを直接呼んでも例外を投げないこと
 	/// （CanExecuteのUI側の再判定タイミングに関わらず、実行本体側でも人間の手番中は何もしないよう防御する）。
