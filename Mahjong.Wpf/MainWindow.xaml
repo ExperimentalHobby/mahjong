@@ -7,7 +7,7 @@
         xmlns:local="clr-namespace:Mahjong.Wpf"
         xmlns:converters="clr-namespace:Mahjong.Wpf.Converters"
         mc:Ignorable="d"
-        Title="麻雀" Height="750" Width="1300">
+        Title="麻雀" Height="900" Width="1300">
     <Window.Resources>
         <converters:TileToImageSourceConverter x:Key="TileToImageSourceConverter"/>
         <Style x:Key="HandTileImageStyle" TargetType="Image">
@@ -96,23 +96,37 @@
 
         <!-- 上段中央: 西家（対面） -->
         <StackPanel Grid.Row="0" Grid.Column="1" HorizontalAlignment="Center" Margin="0,0,0,12">
-            <TextBlock Text="西家" HorizontalAlignment="Center"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <TextBlock Text="西家" Margin="0,0,8,0"/>
+                <TextBlock Text="{Binding WestScoreText}"/>
+            </StackPanel>
             <ItemsControl ItemsSource="{Binding WestConcealedTiles}" ItemTemplate="{StaticResource SideHiddenHandTileTemplate}" ItemsPanel="{StaticResource HorizontalStackPanelTemplate}" HorizontalAlignment="Center"/>
             <TextBlock Text="{Binding WestMeldsText}" HorizontalAlignment="Center"/>
-            <ItemsControl ItemsSource="{Binding WestDiscardTiles}" ItemTemplate="{StaticResource SideDiscardTileTemplate}" ItemsPanel="{StaticResource RiverWrapPanelTemplate}" Width="192" HorizontalAlignment="Center"/>
-            <TextBlock Text="{Binding WestScoreText}" HorizontalAlignment="Center"/>
+            <ItemsControl ItemsSource="{Binding WestDiscardTiles}" ItemTemplate="{StaticResource SideDiscardTileTemplate}" ItemsPanel="{StaticResource RiverWrapPanelTemplate}" Width="320" HorizontalAlignment="Center"/>
         </StackPanel>
 
         <!-- 中段左: 北家（縦積み） -->
-        <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
-            <StackPanel HorizontalAlignment="Center" Margin="0,0,8,0">
-                <TextBlock Text="北家" HorizontalAlignment="Center"/>
-                <TextBlock Text="{Binding NorthScoreText}" HorizontalAlignment="Center"/>
-                <TextBlock Text="{Binding NorthMeldsText}" HorizontalAlignment="Center"/>
+        <Grid Grid.Row="1" Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                <StackPanel.LayoutTransform>
+                    <RotateTransform Angle="90"/>
+                </StackPanel.LayoutTransform>
+                <TextBlock Text="北家" Margin="0,0,4,0"/>
+                <TextBlock Text="{Binding NorthScoreText}"/>
             </StackPanel>
-            <ItemsControl ItemsSource="{Binding NorthConcealedTiles}" ItemTemplate="{StaticResource SideHiddenHandTileTemplate}"/>
-            <ItemsControl ItemsSource="{Binding NorthDiscardTiles}" ItemTemplate="{StaticResource RotatedSideDiscardTileTemplate}" ItemsPanel="{StaticResource VerticalRiverWrapPanelTemplate}" Height="192"/>
-        </StackPanel>
+            <ItemsControl Grid.Row="0" Grid.Column="1" ItemsSource="{Binding NorthConcealedTiles}" ItemTemplate="{StaticResource SideHiddenHandTileTemplate}" VerticalAlignment="Center"/>
+            <ItemsControl Grid.Row="0" Grid.Column="2" ItemsSource="{Binding NorthDiscardTiles}" ItemTemplate="{StaticResource RotatedSideDiscardTileTemplate}" ItemsPanel="{StaticResource VerticalRiverWrapPanelTemplate}" Height="192" VerticalAlignment="Center"/>
+            <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Text="{Binding NorthMeldsText}" HorizontalAlignment="Center"/>
+        </Grid>
 
         <!-- 中段中央: 場況情報 -->
         <StackPanel Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center">
@@ -122,23 +136,39 @@
                 <TextBlock Text="{Binding LiveWallCountText}"/>
             </StackPanel>
             <TextBlock Text="{Binding ResultText}" Margin="0,8,0,8" FontWeight="Bold" HorizontalAlignment="Center"/>
-            <Button Content="{Binding AdvanceButtonText}" Command="{Binding AdvanceCommand}" Padding="12,4" HorizontalAlignment="Center"/>
         </StackPanel>
 
         <!-- 中段右: 南家（縦積み） -->
-        <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-            <ItemsControl ItemsSource="{Binding SouthDiscardTiles}" ItemTemplate="{StaticResource ReverseRotatedSideDiscardTileTemplate}" ItemsPanel="{StaticResource VerticalRiverWrapPanelTemplate}" Height="192"/>
-            <ItemsControl ItemsSource="{Binding SouthConcealedTiles}" ItemTemplate="{StaticResource SideHiddenHandTileTemplate}"/>
-            <StackPanel HorizontalAlignment="Center" Margin="8,0,0,0">
-                <TextBlock Text="南家" HorizontalAlignment="Center"/>
-                <TextBlock Text="{Binding SouthScoreText}" HorizontalAlignment="Center"/>
-                <TextBlock Text="{Binding SouthMeldsText}" HorizontalAlignment="Center"/>
+        <Grid Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <ItemsControl Grid.Row="0" Grid.Column="0" ItemsSource="{Binding SouthDiscardTiles}" ItemTemplate="{StaticResource ReverseRotatedSideDiscardTileTemplate}" ItemsPanel="{StaticResource VerticalRiverWrapPanelTemplate}" Height="192" VerticalAlignment="Center"/>
+            <ItemsControl Grid.Row="0" Grid.Column="1" ItemsSource="{Binding SouthConcealedTiles}" ItemTemplate="{StaticResource SideHiddenHandTileTemplate}" VerticalAlignment="Center"/>
+            <StackPanel Grid.Row="0" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                <StackPanel.LayoutTransform>
+                    <RotateTransform Angle="270"/>
+                </StackPanel.LayoutTransform>
+                <TextBlock Text="南家" Margin="0,0,4,0"/>
+                <TextBlock Text="{Binding SouthScoreText}"/>
             </StackPanel>
+            <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Text="{Binding SouthMeldsText}" HorizontalAlignment="Center"/>
+        </Grid>
+
+        <!-- 下段左: 「次へ」ボタン（東家の操作ボタン群に近い位置に置き操作性を上げる） -->
+        <StackPanel Grid.Row="2" Grid.Column="0" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,12,12,0">
+            <Button Content="{Binding AdvanceButtonText}" Command="{Binding AdvanceCommand}" Padding="12,4"/>
         </StackPanel>
 
         <!-- 下段中央: 東家（人間） -->
         <StackPanel Grid.Row="2" Grid.Column="1" HorizontalAlignment="Center" Margin="0,12,0,0">
-            <ItemsControl ItemsSource="{Binding EastDiscardTiles}" ItemTemplate="{StaticResource DiscardTileTemplate}" ItemsPanel="{StaticResource RiverWrapPanelTemplate}" Width="352" HorizontalAlignment="Center"/>
+            <ItemsControl ItemsSource="{Binding EastDiscardTiles}" ItemTemplate="{StaticResource DiscardTileTemplate}" ItemsPanel="{StaticResource RiverWrapPanelTemplate}" Width="480" HorizontalAlignment="Center"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                 <TextBlock Text="東家" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <TextBlock Text="{Binding EastScoreText}" VerticalAlignment="Center" Margin="0,0,8,0"/>
