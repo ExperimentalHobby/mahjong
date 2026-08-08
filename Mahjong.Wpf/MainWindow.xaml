@@ -7,9 +7,13 @@
         xmlns:local="clr-namespace:Mahjong.Wpf"
         xmlns:converters="clr-namespace:Mahjong.Wpf.Converters"
         mc:Ignorable="d"
-        Title="麻雀" Height="900" Width="1300">
+        Title="麻雀" Height="900" Width="1300" Background="#0B6E4F">
     <Window.Resources>
         <converters:TileToImageSourceConverter x:Key="TileToImageSourceConverter"/>
+        <!-- 卓面（濃い緑）の上でも文字が読めるよう、既定の文字色を白系にする -->
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
         <Style x:Key="HandTileImageStyle" TargetType="Image">
             <Setter Property="Width" Value="36"/>
             <Setter Property="Margin" Value="1"/>
@@ -34,40 +38,48 @@
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
         <DataTemplate x:Key="HandTileTemplate">
-            <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource HandTileImageStyle}"/>
+            <Border Background="White">
+                <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource HandTileImageStyle}"/>
+            </Border>
         </DataTemplate>
         <!-- 東家（人間）の手牌表示を兼ねる。CPU手番中はDiscardCommandがCanExecute=falseになりボタンとして無効化される。 -->
         <DataTemplate x:Key="DiscardableHandTileTemplate">
-            <Button Style="{StaticResource FlatTileButtonStyle}"
+            <Button Style="{StaticResource FlatTileButtonStyle}" Background="White"
                     Command="{Binding DataContext.DiscardCommand, ElementName=RootWindow}"
                     CommandParameter="{Binding}">
                 <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource HandTileImageStyle}"/>
             </Button>
         </DataTemplate>
         <DataTemplate x:Key="DiscardTileTemplate">
-            <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource DiscardTileImageStyle}"/>
+            <Border Background="White">
+                <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource DiscardTileImageStyle}"/>
+            </Border>
         </DataTemplate>
         <DataTemplate x:Key="SideHiddenHandTileTemplate">
             <Image Source="/Assets/Tiles/Back.png" Style="{StaticResource SideTileImageStyle}"/>
         </DataTemplate>
         <DataTemplate x:Key="SideDiscardTileTemplate">
-            <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource SideDiscardTileImageStyle}"/>
+            <Border Background="White">
+                <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource SideDiscardTileImageStyle}"/>
+            </Border>
         </DataTemplate>
-        <!-- 北家（左）の捨て牌用: 縦積みの列に合わせて牌を90度回転させて表示する -->
+        <!-- 北家（左）の捨て牌用: 縦積みの列に合わせて牌（白地込み）を90度回転させて表示する -->
         <DataTemplate x:Key="RotatedSideDiscardTileTemplate">
-            <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource SideDiscardTileImageStyle}">
-                <Image.LayoutTransform>
+            <Border Background="White">
+                <Border.LayoutTransform>
                     <RotateTransform Angle="90"/>
-                </Image.LayoutTransform>
-            </Image>
+                </Border.LayoutTransform>
+                <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource SideDiscardTileImageStyle}"/>
+            </Border>
         </DataTemplate>
         <!-- 南家（右）の捨て牌用: 北家とは逆向きに270度回転させて表示する -->
         <DataTemplate x:Key="ReverseRotatedSideDiscardTileTemplate">
-            <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource SideDiscardTileImageStyle}">
-                <Image.LayoutTransform>
+            <Border Background="White">
+                <Border.LayoutTransform>
                     <RotateTransform Angle="270"/>
-                </Image.LayoutTransform>
-            </Image>
+                </Border.LayoutTransform>
+                <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource SideDiscardTileImageStyle}"/>
+            </Border>
         </DataTemplate>
         <ItemsPanelTemplate x:Key="HorizontalStackPanelTemplate">
             <StackPanel Orientation="Horizontal"/>
