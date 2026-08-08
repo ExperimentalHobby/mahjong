@@ -373,6 +373,54 @@ public class GameViewModelTests
 		Assert.False(viewModel.IsRiichiDeclarationPending);
 	}
 
+	/// <summary>パス条件: コンストラクタ直後（暗槓可能な状況でない）、ClosedKanCommand.CanExecute()がfalseであること。</summary>
+	[Fact]
+	public void ClosedKanCommand_InitialState_CanExecuteReturnsFalse()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+		var dummyKind = new Tile(TileSuit.Man, 1);
+
+		Assert.False(viewModel.ClosedKanCommand.CanExecute(dummyKind));
+	}
+
+	/// <summary>パス条件: 暗槓可能でない状態でClosedKanCommand.Executeを呼んでも例外を投げず、東家の手牌枚数が変化しないこと。</summary>
+	[Fact]
+	public void ClosedKanCommand_NotAvailable_ExecuteDoesNotThrowAndHandUnchanged()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+		var concealedCountBefore = viewModel.EastConcealedTiles.Count;
+		var dummyKind = new Tile(TileSuit.Man, 1);
+
+		var exception = Record.Exception(() => viewModel.ClosedKanCommand.Execute(dummyKind));
+
+		Assert.Null(exception);
+		Assert.Equal(concealedCountBefore, viewModel.EastConcealedTiles.Count);
+	}
+
+	/// <summary>パス条件: コンストラクタ直後（加槓可能な状況でない）、AddedKanCommand.CanExecute()がfalseであること。</summary>
+	[Fact]
+	public void AddedKanCommand_InitialState_CanExecuteReturnsFalse()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+		var dummyKind = new Tile(TileSuit.Man, 1);
+
+		Assert.False(viewModel.AddedKanCommand.CanExecute(dummyKind));
+	}
+
+	/// <summary>パス条件: 加槓可能でない状態でAddedKanCommand.Executeを呼んでも例外を投げず、東家の手牌枚数が変化しないこと。</summary>
+	[Fact]
+	public void AddedKanCommand_NotAvailable_ExecuteDoesNotThrowAndHandUnchanged()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+		var concealedCountBefore = viewModel.EastConcealedTiles.Count;
+		var dummyKind = new Tile(TileSuit.Man, 1);
+
+		var exception = Record.Exception(() => viewModel.AddedKanCommand.Execute(dummyKind));
+
+		Assert.Null(exception);
+		Assert.Equal(concealedCountBefore, viewModel.EastConcealedTiles.Count);
+	}
+
 	/// <summary>
 	/// パス条件: 人間の手番中（本来AdvanceCommandは無効）にExecuteを直接呼んでも例外を投げないこと
 	/// （CanExecuteのUI側の再判定タイミングに関わらず、実行本体側でも人間の手番中は何もしないよう防御する）。

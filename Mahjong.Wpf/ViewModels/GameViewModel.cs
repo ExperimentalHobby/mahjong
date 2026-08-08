@@ -6,7 +6,8 @@ namespace Mahjong.Wpf.ViewModels;
 
 /// <summary>
 /// 対局画面のViewModel。東家を人間プレイヤーとし、南家・西家・北家はCPU AIが自動進行する。
-/// 人間側は打牌・ツモ・ロン・ポン・チー・リーチの選択が対象（カン・九種九牌は対象外、常に見送り扱いになる）。
+/// 人間側は打牌・ツモ・ロン・ポン・チー・リーチ・暗槓・加槓の選択が対象
+/// （大明槓・九種九牌は対象外、常に見送り扱いになる）。
 /// AI・乱数の生成はコンストラクタインジェクションで受け取り、テスト時はFakeに差し替え可能にする。
 /// </summary>
 public sealed class GameViewModel : ViewModelBase
@@ -25,6 +26,8 @@ public sealed class GameViewModel : ViewModelBase
 	private readonly RelayCommand _ponCommand;
 	private readonly RelayCommand<(Tile HandTile1, Tile HandTile2)> _chiCommand;
 	private readonly RelayCommand _riichiModeCommand;
+	private readonly RelayCommand<Tile> _closedKanCommand;
+	private readonly RelayCommand<Tile> _addedKanCommand;
 	private IReadOnlyList<Seat> _pendingAiRonCallers = [];
 
 	private string _roundInfoText = "";
@@ -39,23 +42,27 @@ public sealed class GameViewModel : ViewModelBase
 	private bool _isHumanChiAvailable;
 	private bool _isHumanRiichiAvailable;
 	private bool _isRiichiDeclarationPending;
+	private bool _isHumanClosedKanAvailable;
+	private bool _isHumanAddedKanAvailable;
 	private IReadOnlyList<(Tile HandTile1, Tile HandTile2)> _chiCandidates = [];
 	private IReadOnlyList<Tile> _riichiCandidates = [];
+	private IReadOnlyList<Tile> _closedKanCandidates = [];
+	private IReadOnlyList<Tile> _addedKanCandidates = [];
 	private IReadOnlyList<Tile> _discardableTiles = [];
 	private IReadOnlyList<Tile> _eastConcealedTiles = [];
-	private string _eastMeldsText = "";
+	private IReadOnlyList<Meld> _eastMelds = [];
 	private IReadOnlyList<Tile> _eastDiscardTiles = [];
 	private string _eastScoreText = "";
 	private IReadOnlyList<Tile> _southConcealedTiles = [];
-	private string _southMeldsText = "";
+	private IReadOnlyList<Meld> _southMelds = [];
 	private IReadOnlyList<Tile> _southDiscardTiles = [];
 	private string _southScoreText = "";
 	private IReadOnlyList<Tile> _westConcealedTiles = [];
-	private string _westMeldsText = "";
+	private IReadOnlyList<Meld> _westMelds = [];
 	private IReadOnlyList<Tile> _westDiscardTiles = [];
 	private string _westScoreText = "";
 	private IReadOnlyList<Tile> _northConcealedTiles = [];
-	private string _northMeldsText = "";
+	private IReadOnlyList<Meld> _northMelds = [];
 	private IReadOnlyList<Tile> _northDiscardTiles = [];
 	private string _northScoreText = "";
 
@@ -77,12 +84,16 @@ public sealed class GameViewModel : ViewModelBase
 		_autoPlayDriver = new AutoPlayDriver(strategies);
 
 		_advanceCommand = new RelayCommand(Advance, () => !_match.IsMatchOver && !IsHumanTurn);
-		_discardCommand = new RelayCommand<Tile>(Discard, tile => IsHumanTurn && (!IsRiichiDeclarationPending || RiichiCandidates.Contains(tile)));
+		_discardCommand = new RelayCommand<Tile>(
+			Discard,
+			tile => IsHumanTurn && !_match.CurrentEngine.IsKuikaeForbidden(tile) && (!IsRiichiDeclarationPending || RiichiCandidates.Contains(tile)));
 		_tsumoCommand = new RelayCommand(Tsumo, () => IsHumanTurn && _match.CurrentEngine.CanTsumo());
 		_ronCommand = new RelayCommand(Ron, () => IsHumanRonAvailable);
 		_ponCommand = new RelayCommand(Pon, () => IsHumanPonAvailable);
 		_chiCommand = new RelayCommand<(Tile HandTile1, Tile HandTile2)>(Chi, candidate => IsHumanChiAvailable && ChiCandidates.Contains(candidate));
 		_riichiModeCommand = new RelayCommand(ToggleRiichiMode, () => IsHumanRiichiAvailable || IsRiichiDeclarationPending);
+		_closedKanCommand = new RelayCommand<Tile>(ClosedKan, kind => IsHumanClosedKanAvailable && ClosedKanCandidates.Contains(kind));
+		_addedKanCommand = new RelayCommand<Tile>(AddedKan, kind => IsHumanAddedKanAvailable && AddedKanCandidates.Contains(kind));
 		DrawForHumanIfNeeded();
 		RefreshProperties();
 	}
@@ -116,6 +127,18 @@ public sealed class GameViewModel : ViewModelBase
 	/// <see cref="IsHumanRiichiAvailable"/>で開始でき、<see cref="IsRiichiDeclarationPending"/>中は取消として実行できる。
 	/// </summary>
 	public ICommand RiichiModeCommand => _riichiModeCommand;
+
+	/// <summary>
+	/// 人間プレイヤーが暗槓を宣言するコマンド。<see cref="IsHumanClosedKanAvailable"/>かつ
+	/// <see cref="ClosedKanCandidates"/>に含まれる牌の種類を引数に渡したときのみ実行できる。
+	/// </summary>
+	public ICommand ClosedKanCommand => _closedKanCommand;
+
+	/// <summary>
+	/// 人間プレイヤーが加槓を宣言するコマンド。<see cref="IsHumanAddedKanAvailable"/>かつ
+	/// <see cref="AddedKanCandidates"/>に含まれる牌の種類を引数に渡したときのみ実行できる。
+	/// </summary>
+	public ICommand AddedKanCommand => _addedKanCommand;
 
 	/// <summary>場風・局数・本場数の表示（例: 「東1局 0本場」）。</summary>
 	public string RoundInfoText { get => _roundInfoText; private set => SetField(ref _roundInfoText, value); }
@@ -174,14 +197,26 @@ public sealed class GameViewModel : ViewModelBase
 	/// <summary>「リーチ」ボタンの表示テキスト。宣言待ち中は取消であることを示す表示になる。</summary>
 	public string RiichiModeButtonText { get => _riichiModeButtonText; private set => SetField(ref _riichiModeButtonText, value); }
 
+	/// <summary>人間プレイヤーの手番中、暗槓を宣言できるかどうか。</summary>
+	public bool IsHumanClosedKanAvailable { get => _isHumanClosedKanAvailable; private set => SetField(ref _isHumanClosedKanAvailable, value); }
+
+	/// <summary><see cref="IsHumanClosedKanAvailable"/>が<c>true</c>のとき、暗槓できる牌の種類の一覧。</summary>
+	public IReadOnlyList<Tile> ClosedKanCandidates { get => _closedKanCandidates; private set => SetField(ref _closedKanCandidates, value); }
+
+	/// <summary>人間プレイヤーの手番中、加槓を宣言できるかどうか。</summary>
+	public bool IsHumanAddedKanAvailable { get => _isHumanAddedKanAvailable; private set => SetField(ref _isHumanAddedKanAvailable, value); }
+
+	/// <summary><see cref="IsHumanAddedKanAvailable"/>が<c>true</c>のとき、加槓できる牌の種類の一覧。</summary>
+	public IReadOnlyList<Tile> AddedKanCandidates { get => _addedKanCandidates; private set => SetField(ref _addedKanCandidates, value); }
+
 	/// <summary>人間プレイヤーの手番中、打牌として選べる牌の一覧。手番でない場合は空。</summary>
 	public IReadOnlyList<Tile> DiscardableTiles { get => _discardableTiles; private set => SetField(ref _discardableTiles, value); }
 
 	/// <summary>東家の手牌（画像表示用）。</summary>
 	public IReadOnlyList<Tile> EastConcealedTiles { get => _eastConcealedTiles; private set => SetField(ref _eastConcealedTiles, value); }
 
-	/// <summary>東家の副露の表示。副露が無ければ空文字。</summary>
-	public string EastMeldsText { get => _eastMeldsText; private set => SetField(ref _eastMeldsText, value); }
+	/// <summary>東家の副露（画像表示用）。副露が無ければ空。</summary>
+	public IReadOnlyList<Meld> EastMelds { get => _eastMelds; private set => SetField(ref _eastMelds, value); }
 
 	/// <summary>東家の捨て牌（画像表示用）。</summary>
 	public IReadOnlyList<Tile> EastDiscardTiles { get => _eastDiscardTiles; private set => SetField(ref _eastDiscardTiles, value); }
@@ -192,8 +227,8 @@ public sealed class GameViewModel : ViewModelBase
 	/// <summary>南家の手牌（画像表示用）。</summary>
 	public IReadOnlyList<Tile> SouthConcealedTiles { get => _southConcealedTiles; private set => SetField(ref _southConcealedTiles, value); }
 
-	/// <summary>南家の副露の表示。副露が無ければ空文字。</summary>
-	public string SouthMeldsText { get => _southMeldsText; private set => SetField(ref _southMeldsText, value); }
+	/// <summary>南家の副露（画像表示用）。副露が無ければ空。</summary>
+	public IReadOnlyList<Meld> SouthMelds { get => _southMelds; private set => SetField(ref _southMelds, value); }
 
 	/// <summary>南家の捨て牌（画像表示用）。</summary>
 	public IReadOnlyList<Tile> SouthDiscardTiles { get => _southDiscardTiles; private set => SetField(ref _southDiscardTiles, value); }
@@ -204,8 +239,8 @@ public sealed class GameViewModel : ViewModelBase
 	/// <summary>西家の手牌（画像表示用）。</summary>
 	public IReadOnlyList<Tile> WestConcealedTiles { get => _westConcealedTiles; private set => SetField(ref _westConcealedTiles, value); }
 
-	/// <summary>西家の副露の表示。副露が無ければ空文字。</summary>
-	public string WestMeldsText { get => _westMeldsText; private set => SetField(ref _westMeldsText, value); }
+	/// <summary>西家の副露（画像表示用）。副露が無ければ空。</summary>
+	public IReadOnlyList<Meld> WestMelds { get => _westMelds; private set => SetField(ref _westMelds, value); }
 
 	/// <summary>西家の捨て牌（画像表示用）。</summary>
 	public IReadOnlyList<Tile> WestDiscardTiles { get => _westDiscardTiles; private set => SetField(ref _westDiscardTiles, value); }
@@ -216,8 +251,8 @@ public sealed class GameViewModel : ViewModelBase
 	/// <summary>北家の手牌（画像表示用）。</summary>
 	public IReadOnlyList<Tile> NorthConcealedTiles { get => _northConcealedTiles; private set => SetField(ref _northConcealedTiles, value); }
 
-	/// <summary>北家の副露の表示。副露が無ければ空文字。</summary>
-	public string NorthMeldsText { get => _northMeldsText; private set => SetField(ref _northMeldsText, value); }
+	/// <summary>北家の副露（画像表示用）。副露が無ければ空。</summary>
+	public IReadOnlyList<Meld> NorthMelds { get => _northMelds; private set => SetField(ref _northMelds, value); }
 
 	/// <summary>北家の捨て牌（画像表示用）。</summary>
 	public IReadOnlyList<Tile> NorthDiscardTiles { get => _northDiscardTiles; private set => SetField(ref _northDiscardTiles, value); }
@@ -305,6 +340,11 @@ public sealed class GameViewModel : ViewModelBase
 			return;
 		}
 
+		if (_match.CurrentEngine.IsKuikaeForbidden(tile))
+		{
+			return;
+		}
+
 		if (IsRiichiDeclarationPending && !RiichiCandidates.Contains(tile))
 		{
 			return;
@@ -323,6 +363,40 @@ public sealed class GameViewModel : ViewModelBase
 
 		_autoPlayDriver.ResolveRon(engine);
 		DrawForHumanIfNeeded();
+		RefreshProperties();
+	}
+
+	private void ClosedKan(Tile kind)
+	{
+		if (!IsHumanClosedKanAvailable || !ClosedKanCandidates.Contains(kind))
+		{
+			return;
+		}
+
+		var engine = _match.CurrentEngine;
+		var matchingTiles = engine.Hands[HumanSeat].ConcealedTiles
+			.Where(tile => tile.Suit == kind.Suit && tile.Rank == kind.Rank)
+			.Take(4)
+			.ToList();
+		engine.CallClosedKan(matchingTiles[0], matchingTiles[1], matchingTiles[2], matchingTiles[3]);
+		RefreshProperties();
+	}
+
+	private void AddedKan(Tile kind)
+	{
+		if (!IsHumanAddedKanAvailable || !AddedKanCandidates.Contains(kind))
+		{
+			return;
+		}
+
+		var engine = _match.CurrentEngine;
+		engine.CallAddedKan(kind);
+		_autoPlayDriver.ResolveRon(engine);
+		if (engine.Winners.Count == 0)
+		{
+			engine.ResolveAddedKan();
+		}
+
 		RefreshProperties();
 	}
 
@@ -440,24 +514,28 @@ public sealed class GameViewModel : ViewModelBase
 		}
 
 		RiichiModeButtonText = IsRiichiDeclarationPending ? "リーチ中（取消）" : "リーチ";
+		IsHumanClosedKanAvailable = IsHumanTurn && engine.CanClosedKan();
+		ClosedKanCandidates = IsHumanClosedKanAvailable ? engine.Hands[HumanSeat].GetClosedKanCandidates() : [];
+		IsHumanAddedKanAvailable = IsHumanTurn && engine.CanAddedKan();
+		AddedKanCandidates = IsHumanAddedKanAvailable ? engine.Hands[HumanSeat].GetAddedKanCandidates() : [];
 
 		EastConcealedTiles = [.. engine.Hands[Seat.East].ConcealedTiles];
-		EastMeldsText = BuildMeldsText(engine.Hands[Seat.East]);
+		EastMelds = [.. engine.Hands[Seat.East].Melds];
 		EastDiscardTiles = [.. engine.Hands[Seat.East].Discards];
 		EastScoreText = BuildScoreText(engine, Seat.East);
 
 		SouthConcealedTiles = [.. engine.Hands[Seat.South].ConcealedTiles];
-		SouthMeldsText = BuildMeldsText(engine.Hands[Seat.South]);
+		SouthMelds = [.. engine.Hands[Seat.South].Melds];
 		SouthDiscardTiles = [.. engine.Hands[Seat.South].Discards];
 		SouthScoreText = BuildScoreText(engine, Seat.South);
 
 		WestConcealedTiles = [.. engine.Hands[Seat.West].ConcealedTiles];
-		WestMeldsText = BuildMeldsText(engine.Hands[Seat.West]);
+		WestMelds = [.. engine.Hands[Seat.West].Melds];
 		WestDiscardTiles = [.. engine.Hands[Seat.West].Discards];
 		WestScoreText = BuildScoreText(engine, Seat.West);
 
 		NorthConcealedTiles = [.. engine.Hands[Seat.North].ConcealedTiles];
-		NorthMeldsText = BuildMeldsText(engine.Hands[Seat.North]);
+		NorthMelds = [.. engine.Hands[Seat.North].Melds];
 		NorthDiscardTiles = [.. engine.Hands[Seat.North].Discards];
 		NorthScoreText = BuildScoreText(engine, Seat.North);
 
@@ -468,6 +546,8 @@ public sealed class GameViewModel : ViewModelBase
 		_ponCommand.RaiseCanExecuteChanged();
 		_chiCommand.RaiseCanExecuteChanged();
 		_riichiModeCommand.RaiseCanExecuteChanged();
+		_closedKanCommand.RaiseCanExecuteChanged();
+		_addedKanCommand.RaiseCanExecuteChanged();
 	}
 
 	private string BuildResultText(MahjongEngine engine)
@@ -485,9 +565,6 @@ public sealed class GameViewModel : ViewModelBase
 
 		return _match.IsMatchOver ? "半荘終了" : "";
 	}
-
-	private static string BuildMeldsText(Hand hand) =>
-		string.Join(" ", hand.Melds.Select(meld => $"[{meld.Type}: {string.Join(" ", meld.Tiles)}]"));
 
 	private static string BuildScoreText(MahjongEngine engine, Seat seat) => $"{engine.Scores[seat]}点";
 

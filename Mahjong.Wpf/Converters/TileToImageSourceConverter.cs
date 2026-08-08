@@ -18,7 +18,15 @@ public sealed class TileToImageSourceConverter : IValueConverter
 		}
 
 		var uri = new Uri($"pack://application:,,,/Assets/Tiles/{GetFileName(tile)}", UriKind.Absolute);
-		return new BitmapImage(uri);
+		var image = new BitmapImage();
+		image.BeginInit();
+		image.UriSource = uri;
+		// 多数の牌画像が一度に描画される場面（打牌直後の一斉更新など）で、遅延読み込みにより
+		// 白地だけ先に表示されてから絵柄が追いつくちらつきを防ぐため、同期的に読み込みを確定させる。
+		image.CacheOption = BitmapCacheOption.OnLoad;
+		image.EndInit();
+		image.Freeze();
+		return image;
 	}
 
 	/// <inheritdoc/>
