@@ -239,6 +239,13 @@ public sealed class MahjongEngine
 		_hands[CurrentTurn].Draw(tile);
 	}
 
+	/// <summary>
+	/// 指定した牌が、直前のチー・ポンによる喰い替え禁止の対象（同じ種類）かどうかを判定する（例外は投げない）。
+	/// 呼び出し側が<see cref="Discard"/>を呼ぶ前に確認し、<see cref="ArgumentException"/>を避けるために使う。
+	/// </summary>
+	public bool IsKuikaeForbidden(Tile tile) =>
+		_kuikaeForbiddenKind is { } forbidden && tile.Suit == forbidden.Suit && tile.Rank == forbidden.Rank;
+
 	/// <summary>現在の手番のプレイヤーが指定した牌を打牌し、手番を次の座席に進める。</summary>
 	/// <exception cref="InvalidOperationException">打牌待ち（ツモ直後）でない場合。</exception>
 	/// <exception cref="ArgumentException">
@@ -246,7 +253,7 @@ public sealed class MahjongEngine
 	/// </exception>
 	public void Discard(Tile tile)
 	{
-		if (_kuikaeForbiddenKind is { } forbidden && tile.Suit == forbidden.Suit && tile.Rank == forbidden.Rank)
+		if (IsKuikaeForbidden(tile))
 		{
 			throw new ArgumentException("チー・ポンに使った牌と同じ牌は打牌できません（喰い替え禁止）。", nameof(tile));
 		}

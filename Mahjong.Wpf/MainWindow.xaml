@@ -10,6 +10,7 @@
         Title="麻雀" Height="900" Width="1300" Background="#0B6E4F">
     <Window.Resources>
         <converters:TileToImageSourceConverter x:Key="TileToImageSourceConverter"/>
+        <converters:MeldTypeToLabelConverter x:Key="MeldTypeToLabelConverter"/>
         <!-- 卓面（濃い緑）の上でも文字が読めるよう、既定の文字色を白系にする -->
         <Style TargetType="TextBlock">
             <Setter Property="Foreground" Value="White"/>
@@ -92,6 +93,19 @@
         <ItemsPanelTemplate x:Key="VerticalRiverWrapPanelTemplate">
             <WrapPanel Orientation="Vertical"/>
         </ItemsPanelTemplate>
+        <!-- 副露（ポン・チー・暗槓・加槓・大明槓）1面子分の牌画像 -->
+        <DataTemplate x:Key="MeldTileTemplate">
+            <Border Background="White">
+                <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource SideDiscardTileImageStyle}"/>
+            </Border>
+        </DataTemplate>
+        <!-- 副露1つ分（種類ラベル+牌画像）。複数の副露がある場合はこのテンプレートが横に並ぶ -->
+        <DataTemplate x:Key="MeldTemplate">
+            <StackPanel Orientation="Horizontal" Margin="0,0,6,0">
+                <TextBlock Text="{Binding Type, Converter={StaticResource MeldTypeToLabelConverter}}" VerticalAlignment="Center" Margin="0,0,2,0"/>
+                <ItemsControl ItemsSource="{Binding Tiles}" ItemTemplate="{StaticResource MeldTileTemplate}" ItemsPanel="{StaticResource HorizontalStackPanelTemplate}"/>
+            </StackPanel>
+        </DataTemplate>
     </Window.Resources>
     <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
     <Grid Margin="12">
@@ -113,7 +127,7 @@
                 <TextBlock Text="{Binding WestScoreText}"/>
             </StackPanel>
             <ItemsControl ItemsSource="{Binding WestConcealedTiles}" ItemTemplate="{StaticResource SideHiddenHandTileTemplate}" ItemsPanel="{StaticResource HorizontalStackPanelTemplate}" HorizontalAlignment="Center"/>
-            <TextBlock Text="{Binding WestMeldsText}" HorizontalAlignment="Center"/>
+            <ItemsControl ItemsSource="{Binding WestMelds}" ItemTemplate="{StaticResource MeldTemplate}" ItemsPanel="{StaticResource HorizontalStackPanelTemplate}" HorizontalAlignment="Center"/>
             <ItemsControl ItemsSource="{Binding WestDiscardTiles}" ItemTemplate="{StaticResource SideDiscardTileTemplate}" ItemsPanel="{StaticResource RiverWrapPanelTemplate}" Width="320" HorizontalAlignment="Center"/>
         </StackPanel>
 
@@ -137,7 +151,7 @@
             </StackPanel>
             <ItemsControl Grid.Row="0" Grid.Column="1" ItemsSource="{Binding NorthConcealedTiles}" ItemTemplate="{StaticResource SideHiddenHandTileTemplate}" VerticalAlignment="Center"/>
             <ItemsControl Grid.Row="0" Grid.Column="2" ItemsSource="{Binding NorthDiscardTiles}" ItemTemplate="{StaticResource RotatedSideDiscardTileTemplate}" ItemsPanel="{StaticResource VerticalRiverWrapPanelTemplate}" Height="192" VerticalAlignment="Center"/>
-            <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Text="{Binding NorthMeldsText}" HorizontalAlignment="Center"/>
+            <ItemsControl Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" ItemsSource="{Binding NorthMelds}" ItemTemplate="{StaticResource MeldTemplate}" ItemsPanel="{StaticResource HorizontalStackPanelTemplate}" HorizontalAlignment="Center"/>
         </Grid>
 
         <!-- 中段中央: 場況情報 -->
@@ -170,7 +184,7 @@
                 <TextBlock Text="南家" Margin="0,0,4,0"/>
                 <TextBlock Text="{Binding SouthScoreText}"/>
             </StackPanel>
-            <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Text="{Binding SouthMeldsText}" HorizontalAlignment="Center"/>
+            <ItemsControl Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" ItemsSource="{Binding SouthMelds}" ItemTemplate="{StaticResource MeldTemplate}" ItemsPanel="{StaticResource HorizontalStackPanelTemplate}" HorizontalAlignment="Center"/>
         </Grid>
 
         <!-- 下段左: 「次へ」ボタン（東家の操作ボタン群に近い位置に置き操作性を上げる） -->
@@ -202,8 +216,33 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <!-- 暗槓・加槓の候補（該当する種類ごとに1つのボタンを表示） -->
+            <ItemsControl ItemsSource="{Binding ClosedKanCandidates}" ItemsPanel="{StaticResource HorizontalStackPanelTemplate}" HorizontalAlignment="Center" Margin="0,4,0,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Command="{Binding DataContext.ClosedKanCommand, ElementName=RootWindow}" CommandParameter="{Binding}" Padding="2" Margin="2,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="暗槓:" Foreground="Black" VerticalAlignment="Center" Margin="0,0,2,0"/>
+                                <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource HandTileImageStyle}"/>
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl ItemsSource="{Binding AddedKanCandidates}" ItemsPanel="{StaticResource HorizontalStackPanelTemplate}" HorizontalAlignment="Center" Margin="0,4,0,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Command="{Binding DataContext.AddedKanCommand, ElementName=RootWindow}" CommandParameter="{Binding}" Padding="2" Margin="2,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="加槓:" Foreground="Black" VerticalAlignment="Center" Margin="0,0,2,0"/>
+                                <Image Source="{Binding Converter={StaticResource TileToImageSourceConverter}}" Style="{StaticResource HandTileImageStyle}"/>
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
             <ItemsControl ItemsSource="{Binding EastConcealedTiles}" ItemTemplate="{StaticResource DiscardableHandTileTemplate}" ItemsPanel="{StaticResource HorizontalStackPanelTemplate}" HorizontalAlignment="Center"/>
-            <TextBlock Text="{Binding EastMeldsText}" HorizontalAlignment="Center"/>
+            <ItemsControl ItemsSource="{Binding EastMelds}" ItemTemplate="{StaticResource MeldTemplate}" ItemsPanel="{StaticResource HorizontalStackPanelTemplate}" HorizontalAlignment="Center"/>
         </StackPanel>
     </Grid>
     </ScrollViewer>

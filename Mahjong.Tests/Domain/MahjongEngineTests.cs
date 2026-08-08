@@ -2752,6 +2752,74 @@ public class MahjongEngineTests
 		Assert.Contains(pinNine, engine.Hands[Seat.South].Discards);
 	}
 
+	/// <summary>パス条件: ポン直後、成立に使った牌と同じ種類はIsKuikaeForbiddenがtrueを返すこと。</summary>
+	[Fact]
+	public void IsKuikaeForbidden_SameKindAsJustPonnedTile_ReturnsTrue()
+	{
+		var pinNine = new Tile(TileSuit.Pin, 9);
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = new Hand(
+			[
+				pinNine, pinNine, pinNine,
+				new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3),
+				new Tile(TileSuit.Man, 4), new Tile(TileSuit.Man, 5), new Tile(TileSuit.Man, 6),
+				new Tile(TileSuit.Man, 7), new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 9),
+				new Tile(TileSuit.Pin, 1),
+			]),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(
+			Wall.CreateShuffled(new Random(1)), hands, Seat.South, (pinNine, Seat.East));
+		engine.CallPon(Seat.South, pinNine, pinNine);
+
+		Assert.True(engine.IsKuikaeForbidden(pinNine));
+	}
+
+	/// <summary>パス条件: ポン直後でも、成立に使った牌と異なる種類はIsKuikaeForbiddenがfalseを返すこと。</summary>
+	[Fact]
+	public void IsKuikaeForbidden_DifferentKind_ReturnsFalse()
+	{
+		var pinNine = new Tile(TileSuit.Pin, 9);
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = new Hand(
+			[
+				pinNine, pinNine, pinNine,
+				new Tile(TileSuit.Man, 1), new Tile(TileSuit.Man, 2), new Tile(TileSuit.Man, 3),
+				new Tile(TileSuit.Man, 4), new Tile(TileSuit.Man, 5), new Tile(TileSuit.Man, 6),
+				new Tile(TileSuit.Man, 7), new Tile(TileSuit.Man, 8), new Tile(TileSuit.Man, 9),
+				new Tile(TileSuit.Pin, 1),
+			]),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(
+			Wall.CreateShuffled(new Random(1)), hands, Seat.South, (pinNine, Seat.East));
+		engine.CallPon(Seat.South, pinNine, pinNine);
+
+		Assert.False(engine.IsKuikaeForbidden(new Tile(TileSuit.Pin, 1)));
+	}
+
+	/// <summary>パス条件: 直前にポン・チーが無い場合、IsKuikaeForbiddenは常にfalseを返すこと。</summary>
+	[Fact]
+	public void IsKuikaeForbidden_NoRecentCall_ReturnsFalse()
+	{
+		var hands = new Dictionary<Seat, Hand>
+		{
+			[Seat.East] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.South] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.West] = new Hand(CreateThirteenFillerTiles()),
+			[Seat.North] = new Hand(CreateThirteenFillerTiles()),
+		};
+		var engine = new MahjongEngine(Wall.CreateShuffled(new Random(1)), hands, Seat.East, lastDiscard: null);
+
+		Assert.False(engine.IsKuikaeForbidden(new Tile(TileSuit.Pin, 9)));
+	}
+
 	/// <summary>
 	/// パス条件: 対応するポンが存在しない場合、CallAddedKan() が ArgumentException になること
 	/// （Hand.AddedKan() からの伝播確認）。
