@@ -6,7 +6,7 @@ namespace Mahjong.Wpf.ViewModels;
 
 /// <summary>
 /// 対局画面のViewModel。東家を人間プレイヤーとし、南家・西家・北家はCPU AIが自動進行する。
-/// 人間側は打牌・ツモ・ロン・ポン・チーの選択が対象（リーチ・カン・九種九牌は対象外、常に見送り扱いになる）。
+/// 人間側は打牌・ツモ・ロン・ポン・チー・リーチの選択が対象（カン・九種九牌は対象外、常に見送り扱いになる）。
 /// AI・乱数の生成はコンストラクタインジェクションで受け取り、テスト時はFakeに差し替え可能にする。
 /// </summary>
 public sealed class GameViewModel : ViewModelBase
@@ -24,6 +24,7 @@ public sealed class GameViewModel : ViewModelBase
 	private readonly RelayCommand _ronCommand;
 	private readonly RelayCommand _ponCommand;
 	private readonly RelayCommand<(Tile HandTile1, Tile HandTile2)> _chiCommand;
+	private readonly RelayCommand _riichiModeCommand;
 	private IReadOnlyList<Seat> _pendingAiRonCallers = [];
 
 	private string _roundInfoText = "";
@@ -31,11 +32,15 @@ public sealed class GameViewModel : ViewModelBase
 	private string _liveWallCountText = "";
 	private string _resultText = "";
 	private string _advanceButtonText = "次へ";
+	private string _riichiModeButtonText = "リーチ";
 	private bool _isHumanTurn;
 	private bool _isHumanRonAvailable;
 	private bool _isHumanPonAvailable;
 	private bool _isHumanChiAvailable;
+	private bool _isHumanRiichiAvailable;
+	private bool _isRiichiDeclarationPending;
 	private IReadOnlyList<(Tile HandTile1, Tile HandTile2)> _chiCandidates = [];
+	private IReadOnlyList<Tile> _riichiCandidates = [];
 	private IReadOnlyList<Tile> _discardableTiles = [];
 	private IReadOnlyList<Tile> _eastConcealedTiles = [];
 	private string _eastMeldsText = "";
@@ -72,11 +77,12 @@ public sealed class GameViewModel : ViewModelBase
 		_autoPlayDriver = new AutoPlayDriver(strategies);
 
 		_advanceCommand = new RelayCommand(Advance, () => !_match.IsMatchOver && !IsHumanTurn);
-		_discardCommand = new RelayCommand<Tile>(Discard, _ => IsHumanTurn);
+		_discardCommand = new RelayCommand<Tile>(Discard, tile => IsHumanTurn && (!IsRiichiDeclarationPending || RiichiCandidates.Contains(tile)));
 		_tsumoCommand = new RelayCommand(Tsumo, () => IsHumanTurn && _match.CurrentEngine.CanTsumo());
 		_ronCommand = new RelayCommand(Ron, () => IsHumanRonAvailable);
 		_ponCommand = new RelayCommand(Pon, () => IsHumanPonAvailable);
 		_chiCommand = new RelayCommand<(Tile HandTile1, Tile HandTile2)>(Chi, candidate => IsHumanChiAvailable && ChiCandidates.Contains(candidate));
+		_riichiModeCommand = new RelayCommand(ToggleRiichiMode, () => IsHumanRiichiAvailable || IsRiichiDeclarationPending);
 		DrawForHumanIfNeeded();
 		RefreshProperties();
 	}
@@ -104,6 +110,12 @@ public sealed class GameViewModel : ViewModelBase
 	/// 含まれる組み合わせを引数に渡したときのみ実行できる。
 	/// </summary>
 	public ICommand ChiCommand => _chiCommand;
+
+	/// <summary>
+	/// 人間プレイヤーが「リーチ」ボタンでリーチ宣言モードの切り替え（開始／取消）を行うコマンド。
+	/// <see cref="IsHumanRiichiAvailable"/>で開始でき、<see cref="IsRiichiDeclarationPending"/>中は取消として実行できる。
+	/// </summary>
+	public ICommand RiichiModeCommand => _riichiModeCommand;
 
 	/// <summary>場風・局数・本場数の表示（例: 「東1局 0本場」）。</summary>
 	public string RoundInfoText { get => _roundInfoText; private set => SetField(ref _roundInfoText, value); }
@@ -146,6 +158,21 @@ public sealed class GameViewModel : ViewModelBase
 	/// 低め・中め・高めの複数パターンに該当する場合は複数件になる。
 	/// </summary>
 	public IReadOnlyList<(Tile HandTile1, Tile HandTile2)> ChiCandidates { get => _chiCandidates; private set => SetField(ref _chiCandidates, value); }
+
+	/// <summary>人間プレイヤーの手番中、まだリーチしておらずリーチ宣言できるかどうか。</summary>
+	public bool IsHumanRiichiAvailable { get => _isHumanRiichiAvailable; private set => SetField(ref _isHumanRiichiAvailable, value); }
+
+	/// <summary><see cref="IsHumanRiichiAvailable"/>が<c>true</c>のとき、リーチとして打牌可能な牌の一覧。</summary>
+	public IReadOnlyList<Tile> RiichiCandidates { get => _riichiCandidates; private set => SetField(ref _riichiCandidates, value); }
+
+	/// <summary>
+	/// 「リーチ」ボタンが押され、次の打牌をリーチ宣言として扱う状態かどうか。
+	/// この状態の間、<see cref="DiscardCommand"/>は<see cref="RiichiCandidates"/>に含まれる牌のみ実行できる。
+	/// </summary>
+	public bool IsRiichiDeclarationPending { get => _isRiichiDeclarationPending; private set => SetField(ref _isRiichiDeclarationPending, value); }
+
+	/// <summary>「リーチ」ボタンの表示テキスト。宣言待ち中は取消であることを示す表示になる。</summary>
+	public string RiichiModeButtonText { get => _riichiModeButtonText; private set => SetField(ref _riichiModeButtonText, value); }
 
 	/// <summary>人間プレイヤーの手番中、打牌として選べる牌の一覧。手番でない場合は空。</summary>
 	public IReadOnlyList<Tile> DiscardableTiles { get => _discardableTiles; private set => SetField(ref _discardableTiles, value); }
@@ -278,10 +305,35 @@ public sealed class GameViewModel : ViewModelBase
 			return;
 		}
 
+		if (IsRiichiDeclarationPending && !RiichiCandidates.Contains(tile))
+		{
+			return;
+		}
+
 		var engine = _match.CurrentEngine;
-		engine.Discard(tile);
+		if (IsRiichiDeclarationPending)
+		{
+			engine.Riichi(tile);
+			IsRiichiDeclarationPending = false;
+		}
+		else
+		{
+			engine.Discard(tile);
+		}
+
 		_autoPlayDriver.ResolveRon(engine);
 		DrawForHumanIfNeeded();
+		RefreshProperties();
+	}
+
+	private void ToggleRiichiMode()
+	{
+		if (!IsHumanRiichiAvailable && !IsRiichiDeclarationPending)
+		{
+			return;
+		}
+
+		IsRiichiDeclarationPending = !IsRiichiDeclarationPending;
 		RefreshProperties();
 	}
 
@@ -380,6 +432,14 @@ public sealed class GameViewModel : ViewModelBase
 		IsHumanTurn = engine.Winners.Count == 0 && !engine.IsMidHandDraw && !engine.IsExhaustiveDraw &&
 			engine.CurrentTurn == HumanSeat && engine.Hands[HumanSeat].HasPendingTile;
 		DiscardableTiles = IsHumanTurn ? [.. engine.Hands[HumanSeat].ConcealedTiles] : [];
+		IsHumanRiichiAvailable = IsHumanTurn && !engine.Hands[HumanSeat].IsRiichi && engine.CanRiichi();
+		RiichiCandidates = IsHumanRiichiAvailable ? engine.Hands[HumanSeat].GetRiichiCandidates() : [];
+		if (!IsHumanTurn)
+		{
+			IsRiichiDeclarationPending = false;
+		}
+
+		RiichiModeButtonText = IsRiichiDeclarationPending ? "リーチ中（取消）" : "リーチ";
 
 		EastConcealedTiles = [.. engine.Hands[Seat.East].ConcealedTiles];
 		EastMeldsText = BuildMeldsText(engine.Hands[Seat.East]);
@@ -407,6 +467,7 @@ public sealed class GameViewModel : ViewModelBase
 		_ronCommand.RaiseCanExecuteChanged();
 		_ponCommand.RaiseCanExecuteChanged();
 		_chiCommand.RaiseCanExecuteChanged();
+		_riichiModeCommand.RaiseCanExecuteChanged();
 	}
 
 	private string BuildResultText(MahjongEngine engine)

@@ -348,6 +348,32 @@ public class GameViewModelTests
 	}
 
 	/// <summary>
+	/// パス条件: コンストラクタ直後（配牌がリーチ可能な聴牌形とは限らない）、RiichiModeCommand.CanExecute()がfalseであること。
+	/// </summary>
+	[Fact]
+	public void RiichiModeCommand_InitialState_CanExecuteReturnsFalse()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+
+		Assert.False(viewModel.RiichiModeCommand.CanExecute(null));
+	}
+
+	/// <summary>
+	/// パス条件: RiichiModeCommand.CanExecute()がfalseのときExecuteを呼んでも例外を投げず、
+	/// IsRiichiDeclarationPendingが変化しないこと。
+	/// </summary>
+	[Fact]
+	public void RiichiModeCommand_NotAvailable_ExecuteDoesNotThrowAndDoesNotSetPending()
+	{
+		var viewModel = new GameViewModel((_, _) => new PassiveAIStrategy(), new Random(1));
+
+		var exception = Record.Exception(() => viewModel.RiichiModeCommand.Execute(null));
+
+		Assert.Null(exception);
+		Assert.False(viewModel.IsRiichiDeclarationPending);
+	}
+
+	/// <summary>
 	/// パス条件: 人間の手番中（本来AdvanceCommandは無効）にExecuteを直接呼んでも例外を投げないこと
 	/// （CanExecuteのUI側の再判定タイミングに関わらず、実行本体側でも人間の手番中は何もしないよう防御する）。
 	/// </summary>

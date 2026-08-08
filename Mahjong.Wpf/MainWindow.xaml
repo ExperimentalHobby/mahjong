@@ -186,7 +186,8 @@
                 <TextBlock Text="{Binding EastScoreText}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <Button Content="ツモ" Command="{Binding TsumoCommand}" Padding="8,2" Margin="0,0,4,0"/>
                 <Button Content="ロン" Command="{Binding RonCommand}" Padding="8,2" Margin="0,0,4,0"/>
-                <Button Content="ポン" Command="{Binding PonCommand}" Padding="8,2"/>
+                <Button Content="ポン" Command="{Binding PonCommand}" Padding="8,2" Margin="0,0,4,0"/>
+                <Button Content="{Binding RiichiModeButtonText}" Command="{Binding RiichiModeCommand}" Padding="8,2"/>
             </StackPanel>
             <!-- チーの候補（複数パターンに該当する場合は複数表示され、いずれか一つを選ぶ） -->
             <ItemsControl ItemsSource="{Binding ChiCandidates}" ItemsPanel="{StaticResource HorizontalStackPanelTemplate}" HorizontalAlignment="Center" Margin="0,4,0,0">
